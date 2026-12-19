@@ -46,7 +46,7 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
   String _query = "";
   final _textEditingController = TextEditingController();
   late final bool _showNSFW = ref.read(showNSFWStateProvider);
-  final _fetchGate = FetchGate(3);
+  final _fetchGate = FetchGate(2);
 
   /// Every installed source for this item type, before the pinned-only and
   /// NSFW settings are applied.

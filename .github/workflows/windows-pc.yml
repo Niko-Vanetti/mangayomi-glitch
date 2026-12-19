@@ -1,0 +1,60 @@
+name: Build Windows PC Stable
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - windows-pc
+
+concurrency:
+  group: windows-pc-${{ github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  build-windows-pc:
+    permissions:
+      contents: write
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2.23.0
+        with:
+          channel: "stable"
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: stable
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build Windows app (release)
+        run: flutter build windows --release --verbose
+
+      - name: Build Windows installer (exe)
+        run: dart run inno_bundle --no-app
+
+      - name: Package Windows exe & portable zip
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "dist"
+          $installer = Get-ChildItem -Path "build/windows/x64/installer/Release/*.exe" | Select-Object -First 1
+          if ($installer) {
+            Move-Item -Path $installer.FullName -Destination "dist/Mangayomi-PC-Stable-Setup.exe" -Force
+          }
+          $tempZip = Join-Path $env:RUNNER_TEMP "Mangayomi-PC-Stable-Portable.zip"
+          Compress-Archive -Path "build/windows/x64/runner/Release/*" -DestinationPath $tempZip -Force
+          Move-Item -Path $tempZip -Destination "dist/Mangayomi-PC-Stable-Portable.zip" -Force
+
+      - name: Upload Windows PC artifact
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: Mangayomi-PC-Stable-Windows
+          path: dist/Mangayomi-PC-Stable-*
+          if-no-files-found: error
