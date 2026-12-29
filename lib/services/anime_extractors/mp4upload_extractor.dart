@@ -22,6 +22,28 @@ class Mp4uploadExtractor {
       ..addAll({'referer': referer});
     try {
       final response = await client.get(Uri.parse(url), headers: newHeaders);
+      final htmlVideo = xpathSelector(response.body)
+          .queryXPath('//video/@src | //video/source/@src')
+          .attrs;
+      for (final candidate in htmlVideo) {
+        final uri = Uri.tryParse(candidate ?? '');
+        if (uri == null ||
+            uri.host.isEmpty ||
+            (uri.scheme != 'https' && uri.scheme != 'http')) {
+          continue;
+        }
+        final playbackHeaders = Map<String, String>.from(newHeaders)
+          ..['referer'] = url;
+        return [
+          Video(
+            uri.toString(),
+            '$prefix Mp4Upload $suffix',
+            uri.toString(),
+            headers: playbackHeaders,
+          ),
+        ];
+      }
+
       String script = "";
 
       final scriptElementWithEval = xpathSelector(response.body)
@@ -31,7 +53,7 @@ class Mp4uploadExtractor {
           .attrs;
 
       if (scriptElementWithEval.isNotEmpty) {
-        script = JSPacker(script).unpack() ?? "";
+        script = JSPacker(scriptElementWithEval.first!).unpack() ?? "";
       } else {
         final scriptElementWithSrc = xpathSelector(response.body)
             .queryXPath('//script[contains(text(), "player.src")]/text()')
@@ -49,6 +71,12 @@ class Mp4uploadExtractor {
           .substringAfter('src:')
           .substringAfter('"')
           .substringBefore('"');
+      final parsedUrl = Uri.tryParse(videoUrl);
+      if (parsedUrl == null ||
+          parsedUrl.host.isEmpty ||
+          (parsedUrl.scheme != 'https' && parsedUrl.scheme != 'http')) {
+        return [];
+      }
       final resolutionMatch = qualityRegex.firstMatch(script);
       final resolution = resolutionMatch?.group(1) ?? 'Unknown resolution';
       final quality = '$prefix Mp4Upload - ${resolution}p $suffix';

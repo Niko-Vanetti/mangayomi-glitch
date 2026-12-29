@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' as riv;
 import 'package:mangayomi/models/chapter.dart';
+import 'package:mangayomi/modules/anime/widgets/episode_links.dart';
 import 'package:mangayomi/modules/anime/mixins/anime_mpv_bridge_mixin.dart';
 import 'package:mangayomi/modules/anime/mixins/anime_track_selection_mixin.dart';
 import 'package:mangayomi/modules/anime/providers/auto_play_next_provider.dart';
@@ -67,7 +68,9 @@ mixin AnimePlayerSettingsMixin<T extends riv.ConsumerStatefulWidget>
   }
 
   Widget _videoQualityWidget(BuildContext context) {
-    return VideoQualitySectionWidget(
+    return Column(mainAxisSize:MainAxisSize.min,children:[
+      if(!isLocalForTracks) EpisodeLinks(settingsEpisode, pausePlayback: () { trackPlayer.pause(); }),
+      VideoQualitySectionWidget(
       videoQuality: buildVideoQualityOptions(
         player: trackPlayer,
         videos: trackVideos,
@@ -91,7 +94,7 @@ mixin AnimePlayerSettingsMixin<T extends riv.ConsumerStatefulWidget>
         initSubtitleAndAudio = true;
       },
       onDone: () => _popSettings(context),
-    );
+    ),]);
   }
 
   List<SettingsEntry> buildPlayerSettingsEntries(BuildContext context) {

@@ -5,6 +5,13 @@ import 'package:mangayomi/eval/model/m_bridge.dart';
 import 'package:mangayomi/eval/http_response_extensions.dart';
 import 'package:mangayomi/models/video.dart';
 
+String? _encodeExtractorHeaders(dynamic headers) {
+  if (headers == null) return null;
+  final decoded = headers is String ? jsonDecode(headers) : headers;
+  if (decoded is! Map) return null;
+  return jsonEncode(decoded.toMapStringString);
+}
+
 class JsVideosExtractors {
   late JavascriptRuntime runtime;
   JsVideosExtractors(this.runtime);
@@ -55,18 +62,14 @@ class JsVideosExtractors {
     runtime.onMessage('sendVidExtractor', (dynamic args) async {
       return (await MBridge.sendVidExtractor(
         args[0],
-        args[1] != null
-            ? jsonEncode((args[1] as Map?).toMapStringString)
-            : null,
+        _encodeExtractorHeaders(args[1]),
         args[2] ?? "",
       )).encodeToJson();
     });
     runtime.onMessage('yourUploadExtractor', (dynamic args) async {
       return (await MBridge.yourUploadExtractor(
         args[0],
-        args[1] != null
-            ? jsonEncode((args[1] as Map?).toMapStringString)
-            : null,
+        _encodeExtractorHeaders(args[1]),
         args[2],
         args[3] ?? "",
       )).encodeToJson();
@@ -86,9 +89,7 @@ class JsVideosExtractors {
     runtime.onMessage('mp4UploadExtractor', (dynamic args) async {
       return (await MBridge.mp4UploadExtractor(
         args[0],
-        args[1] != null
-            ? jsonEncode((args[1] as Map?).toMapStringString)
-            : null,
+        _encodeExtractorHeaders(args[1]),
         args[2] ?? "",
         args[3] ?? "",
       )).encodeToJson();
@@ -153,14 +154,14 @@ async function streamlareExtractor(url, prefix, suffix) {
 async function sendVidExtractor(url, headers, prefix) {
     const result = await sendMessage(
         "sendVidExtractor",
-        JSON.stringify([url, JSON.stringify(headers), prefix])
+        JSON.stringify([url, headers, prefix])
     );
     return JSON.parse(result);
 }
 async function yourUploadExtractor(url, headers, name, prefix) {
     const result = await sendMessage(
         "yourUploadExtractor",
-        JSON.stringify([url, JSON.stringify(headers), name, prefix])
+        JSON.stringify([url, headers, name, prefix])
     );
     return JSON.parse(result);
 }
@@ -188,7 +189,7 @@ async function streamTapeExtractor(url, quality) {
 async function mp4UploadExtractor(url, headers, prefix, suffix) {
     const result = await sendMessage(
         "mp4UploadExtractor",
-        JSON.stringify([url, JSON.stringify(headers), prefix, suffix])
+        JSON.stringify([url, headers, prefix, suffix])
     );
     return JSON.parse(result);
 }

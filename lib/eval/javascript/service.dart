@@ -99,6 +99,8 @@ async function jsonStringify(fn) {
     _throwIfError(
       runtime.evaluate('''${source.sourceCode}
 var extention = new DefaultExtension();
+// A trailing function assignment would otherwise leak a QuickJS handle.
+void 0;
 '''),
       'loading the source',
     );
@@ -182,6 +184,25 @@ var extention = new DefaultExtension();
     return pages.toList();
   }
 
+  Future<List<({String label, String kind, Uri uri})>> getEpisodeLinks(String url) async {
+    final links = await _extensionCallAsync<List>('getEpisodeLinks(${jsonEncode(url)})');
+    final seen = <(String, Uri)>{};
+    final result = <({String label, String kind, Uri uri})>[];
+    for (final item in links) {
+      if (item is! Map || item['url'] is! String) continue;
+      final uri = Uri.tryParse(item['url']);
+      final kind = item['kind'];
+      if (uri == null || !['http', 'https'].contains(uri.scheme) ||
+          uri.host.isEmpty || uri.userInfo.isNotEmpty ||
+          (kind != 'online' && kind != 'download') || !seen.add((kind, uri))) {
+        continue;
+      }
+      final name = item['label']?.toString().trim() ?? '';
+      result.add((label: name.isEmpty ? uri.host : name, kind: kind as String, uri: uri));
+    }
+    return result;
+  }
+
   @override
   Future<List<Video>> getVideoList(String url) async {
     final videos = LinkedHashSet<Video>(
@@ -192,9 +213,44 @@ var extention = new DefaultExtension();
     for (final element in await _extensionCallAsync<List>(
       'getVideoList(${jsonEncode(url)})',
     )) {
-      if (element['url'] != null && element['originalUrl'] != null) {
-        videos.add(Video.fromJson(element));
+      // A failed host must not invalidate the other hosts in the same list.
+      if (element is! Map<String, dynamic>) continue;
+      final link = element['url'];
+      if (link is! String || link.trim().isEmpty) continue;
+      final uri = Uri.tryParse(link.trim());
+      if (uri == null || uri.isScheme('javascript') || uri.isScheme('data') ||
+          ((uri.isScheme('http') || uri.isScheme('https')) && uri.host.isEmpty)) {
+        continue;
       }
+      final original = element['originalUrl'];
+      final headers = element['headers'];
+      Map<String, dynamic> row = element;
+      if (original is! String || original.trim().isEmpty) {
+        row = {...row, 'originalUrl': link};
+      }
+      if (headers is String) {
+        try {
+          final decoded = jsonDecode(headers);
+          if (decoded is! Map) continue;
+          row = {...row, 'headers': decoded};
+        } on FormatException {
+          continue;
+        }
+      } else if (headers != null && headers is! Map) {
+        continue;
+      }
+      for (final field in ['subtitles', 'audios']) {
+        final tracks = row[field];
+        if (tracks != null) {
+          row = {
+            ...row,
+            field: tracks is List
+                ? tracks.whereType<Map<String, dynamic>>().toList()
+                : [],
+          };
+        }
+      }
+      videos.add(Video.fromJson(row));
     }
     return videos.toList();
   }

@@ -41,4 +41,20 @@ void main() {
     expect(started, [0, 1, 2, 3, 4]);
     expect(mostActive, 2);
   });
+
+  test('reserves the slot for a queued source before a new search arrives', () async {
+    final gate = FetchGate(1);
+    await gate.acquire();
+    final waiting = gate.acquire();
+    var admitted = false;
+    gate.release();
+    final later = gate.acquire().then((_) => admitted = true);
+    await waiting;
+    await Future<void>.delayed(Duration.zero);
+    expect(admitted, isFalse);
+    gate.release();
+    await later;
+    expect(admitted, isTrue);
+    gate.release();
+  });
 }

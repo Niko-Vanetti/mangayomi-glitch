@@ -38,16 +38,15 @@ jobs:
         run: flutter build windows --release --verbose
 
       - name: Build Windows installer (exe)
-        run: dart run inno_bundle --no-app
+        run: ./tool/build_windows_installer.ps1
 
       - name: Package Windows exe & portable zip
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path "dist"
           $installer = Get-ChildItem -Path "build/windows/x64/installer/Release/*.exe" | Select-Object -First 1
-          if ($installer) {
-            Move-Item -Path $installer.FullName -Destination "dist/Mangayomi-PC-Stable-Setup.exe" -Force
-          }
+          if (!$installer) { throw "Missing Windows installer" }
+          Move-Item -Path $installer.FullName -Destination "dist/Mangayomi-PC-Stable-Setup.exe" -Force
           $tempZip = Join-Path $env:RUNNER_TEMP "Mangayomi-PC-Stable-Portable.zip"
           Compress-Archive -Path "build/windows/x64/runner/Release/*" -DestinationPath $tempZip -Force
           Move-Item -Path $tempZip -Destination "dist/Mangayomi-PC-Stable-Portable.zip" -Force

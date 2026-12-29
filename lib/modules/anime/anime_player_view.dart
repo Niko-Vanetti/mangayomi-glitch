@@ -25,6 +25,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart' as riv;
 import 'package:mangayomi/services/discord_rpc.dart';
 import 'package:mangayomi/repositories/chapter_repository.dart';
 import 'package:mangayomi/models/chapter.dart';
+import 'package:mangayomi/modules/anime/widgets/episode_links.dart';
 import 'package:mangayomi/models/custom_button.dart';
 import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/models/video.dart' as vid;
@@ -120,6 +121,7 @@ class _AnimePlayerViewState extends riv.ConsumerState<AnimePlayerView> {
         titleSpacing: 0,
         centerTitle: false,
         title: ChapterBarTitle(chapter: episode, onImage: onImage),
+        actions: [EpisodeLinks(episode)],
         leading: IconButton(
           tooltip: MaterialLocalizations.of(context).backButtonTooltip,
           color: onImage ? Colors.white : null,
@@ -798,14 +800,19 @@ class _AnimeStreamPageState extends riv.ConsumerState<AnimeStreamPage>
     // ignore: unnecessary_statements
     _currentTotalDurationSub;
     loadAndroidFont().then((_) {
-      if (!mounted) return;
-      _openMedia(_video.value!, _streamController.getCurrentPosition());
-      if (widget.isTorrent) {
-        Future.delayed(const Duration(seconds: 10)).then((_) {
-          if (mounted) {
-            _openMedia(_video.value!, _streamController.getCurrentPosition());
-          }
-        });
+      if (!mounted || _routeExitInProgress) return;
+      if (_mediaRequest == 0) {
+        _openMedia(_video.value!, _streamController.getCurrentPosition());
+        if (widget.isTorrent) {
+          final initialRequest = _mediaRequest;
+          Future.delayed(const Duration(seconds: 10)).then((_) {
+            if (mounted &&
+              !_routeExitInProgress &&
+              _mediaRequest == initialRequest) {
+              _openMedia(_video.value!, _streamController.getCurrentPosition());
+            }
+          });
+        }
       }
       _setPlaybackSpeed(ref.read(defaultPlayBackSpeedStateProvider));
       if (ref.read(enableAniSkipStateProvider)) _initAniSkip();
@@ -839,6 +846,8 @@ class _AnimeStreamPageState extends riv.ConsumerState<AnimeStreamPage>
     }
   }
 
+  int _mediaRequest = 0;
+
   Future<void> _openMedia(VideoPrefs prefs, [Duration? position]) async {
     initSubtitleAndAudio = true; // GLITCH
     subtitleStartupGlitch.opening = true; // GLITCH
@@ -846,30 +855,41 @@ class _AnimeStreamPageState extends riv.ConsumerState<AnimeStreamPage>
     subtitleTracksGlitch(_player).reset(); // GLITCH
     final start = position ?? _currentPosition.value;
     resetAudioFallbackState(resetRequestedLanguage: true);
-    final resource = await playbackUrlGlitch(
-      prefs.videoTrack!.id,
-      prefs.headers,
-      isLocal: widget.isLocal,
-      start: start, // GLITCH
-    );
-    if (!mounted || _routeExitInProgress) return;
-
-    await _player.open(
-      playbackMedia(
-        resource, // GLITCH
+    // A late result or delayed seek belongs only to the request that created it.
+    final request = ++_mediaRequest;
+    bool canOpen() =>
+        mounted && !_routeExitInProgress && request == _mediaRequest;
+    try {
+      final resource = await playbackUrlGlitch(
+        prefs.videoTrack!.id,
+        prefs.headers,
         isLocal: widget.isLocal,
-        httpHeaders: await applyPlayerExitGlitch(_player, prefs.headers), // GLITCH
         start: start,
-      ),
-    );
-    subtitleStartupGlitch.opening = false; // GLITCH
-    if (mounted) initializeDefaultSubtitleAndAudioTracks(); // GLITCH
+      );
+      if (!canOpen()) return;
+      final headers = await applyPlayerExitGlitch(_player, prefs.headers);
+      if (!canOpen()) return;
+      await _player.open(
+        playbackMedia(
+          resource,
+          isLocal: widget.isLocal,
+          httpHeaders: headers,
+          start: start,
+        ),
+      );
+    } finally {
+      if (request == _mediaRequest) {
+        subtitleStartupGlitch.opening = false;
+      }
+    }
+    if (!canOpen()) return;
+    initializeDefaultSubtitleAndAudioTracks(); // GLITCH
     if (start > Duration.zero) {
       unawaited(
         _player.stream.duration
             .firstWhere((d) => d > Duration.zero)
             .timeout(const Duration(seconds: 8))
-            .then((_) => mounted ? _player.seek(start) : null)
+            .then((_) => canOpen() ? _player.seek(start) : null)
             .catchError((_) {}),
       );
     }

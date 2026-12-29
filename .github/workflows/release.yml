@@ -285,7 +285,7 @@ jobs:
       # The installer, from the app built above. inno_bundle is the project's
       # own dev dependency, at the version in pubspec.lock.
       - name: build windows exe
-        run: dart run inno_bundle --no-app
+        run: ./tool/build_windows_installer.ps1
 
       - name: build windows zip
         shell: pwsh

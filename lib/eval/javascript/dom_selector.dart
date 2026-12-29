@@ -384,7 +384,7 @@ class Element {
     }
     xpathFirst(xpath) {
         return sendMessage(
-            "xpathFirst",
+            "ele_xpathFirst",
             JSON.stringify([xpath, this.key])
         );
     }
@@ -407,7 +407,7 @@ class Element {
     hasAttr(attr) {
         return sendMessage(
             "ele_has_attr",
-            JSON.stringify([this.html, attr])
+            JSON.stringify([attr, this.key])
         );
     }
 }
