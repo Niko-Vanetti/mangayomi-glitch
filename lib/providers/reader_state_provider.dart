@@ -1,5 +1,7 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:mangayomi/models/settings.dart';
 import 'package:mangayomi/repositories/settings_repository.dart';
+import 'package:mangayomi/utils/platform_utils.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'reader_state_provider.g.dart';
 
@@ -194,11 +196,25 @@ class NavigationOrderState extends _$NavigationOrderState {
     '/trackerLibrary',
   ];
 
+  /// Aniyomi's order, anime first, for a desktop that never changed its own.
+  static const _aniyomiItems = [
+    '/AnimeLibrary',
+    '/MangaLibrary',
+    '/NovelLibrary',
+    '/updates',
+    '/history',
+    '/browse',
+    '/more',
+    '/trackerLibrary',
+  ];
+
   @override
   List<String> build() {
-    return _checkMissingItems(
-      settingsRepository.current.navigationOrder?.toList() ?? [],
-    );
+    final saved = settingsRepository.current.navigationOrder?.toList() ?? [];
+    if (aniyomiUi && (saved.isEmpty || listEquals(saved, items))) {
+      return [..._aniyomiItems];
+    }
+    return _checkMissingItems(saved);
   }
 
   List<String> _checkMissingItems(List<String> navigationOrder) {

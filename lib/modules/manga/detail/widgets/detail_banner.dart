@@ -8,6 +8,7 @@ import 'package:mangayomi/utils/cached_network.dart';
 import 'package:mangayomi/utils/constant.dart';
 import 'package:mangayomi/utils/extensions/build_context_extensions.dart';
 import 'package:mangayomi/utils/headers.dart';
+import 'package:mangayomi/utils/platform_utils.dart';
 
 /// The collapsing header banner behind the detail page's app bar: the
 /// manga's cover, scrimmed to fade into the scaffold background, hidden
@@ -26,6 +27,8 @@ class DetailBanner extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Aniyomi renders its blurred backdrop inside AnimeInfoBox instead.
+    if (aniyomiUi) return const SizedBox.shrink();
     return Positioned(
       top: 0,
       child: ref.watch(offsetProvider.select((val) => val == 0.0))

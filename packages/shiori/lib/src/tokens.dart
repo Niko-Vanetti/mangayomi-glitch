@@ -19,6 +19,9 @@ import 'alphas.dart';
 /// A font declared by a package is registered under `packages/<name>/`.
 const String shioriFontFamily = 'packages/shiori/Figtree';
 
+/// Aniyomi's face, which the desktop interface is set in.
+const String aniyomiFontFamily = 'packages/shiori/Roboto';
+
 /// The neutral ramp Shiori puts under the content: an ink that is slightly
 /// blue, so it reads as chosen rather than as an inherited grey.
 ///
@@ -275,7 +278,14 @@ class ShioriColors {
 
   /// Roles for a finished [ColorScheme], whether its surfaces are Shiori's
   /// neutrals or tinted by the palette.
-  factory ShioriColors.fromScheme(ColorScheme scheme, {Color? ground}) {
+  ///
+  /// With [aniyomi], the counts on a cover take the roles Aniyomi gives them:
+  /// secondary for unread, tertiary for downloaded.
+  factory ShioriColors.fromScheme(
+    ColorScheme scheme, {
+    Color? ground,
+    bool aniyomi = false,
+  }) {
     final dark = scheme.brightness == Brightness.dark;
     final accent = scheme.primary;
     final ink0 = ground ?? scheme.surface;
@@ -286,12 +296,18 @@ class ShioriColors {
       ink3: scheme.surfaceContainerHighest,
       fg: scheme.onSurface,
       fgMuted: scheme.onSurfaceVariant,
-      hairline: scheme.onSurface.withValues(alpha: Alphas.hairline),
+      hairline: aniyomi
+          ? scheme.outlineVariant
+          : scheme.onSurface.withValues(alpha: Alphas.hairline),
       accent: accent,
       accentInk: legibleOn(accent, ink0),
-      onAccent: onFill(accent),
-      unread: ShioriStatus(accent, onFill(accent)),
-      downloaded: ShioriStatus(scheme.surfaceContainerHigh, scheme.onSurface),
+      onAccent: aniyomi ? scheme.onPrimary : onFill(accent),
+      unread: aniyomi
+          ? ShioriStatus(scheme.secondary, scheme.onSecondary)
+          : ShioriStatus(accent, onFill(accent)),
+      downloaded: aniyomi
+          ? ShioriStatus(scheme.tertiary, scheme.onTertiary)
+          : ShioriStatus(scheme.surfaceContainerHigh, scheme.onSurface),
       read: ShioriStatus(scheme.surfaceContainerHigh, scheme.onSurfaceVariant),
       offline: dark
           ? const ShioriStatus(Color(0xFF3A2F12), Color(0xFFF0BD5D))
@@ -374,6 +390,30 @@ class ShioriType {
       meta: s(12, FontWeight.w500, tabular: true),
       badge: s(11, FontWeight.w800, tabular: true),
       overline: s(11, FontWeight.w700, tracking: 0.12),
+    );
+  }
+
+  /// Aniyomi's type: Material 3's roles, on the sizes its screens use them
+  /// at. Titles are regular weight, so covers carry the page.
+  factory ShioriType.aniyomi({String? fontFamily}) {
+    TextStyle s(double size, FontWeight weight, double height, {double tracking = 0}) =>
+        TextStyle(
+          fontFamily: fontFamily ?? aniyomiFontFamily,
+          fontSize: size,
+          fontWeight: weight,
+          height: height / size,
+          letterSpacing: tracking,
+        );
+    return ShioriType._(
+      screenTitle: s(22, FontWeight.w400, 28),
+      seriesTitle: s(22, FontWeight.w400, 28),
+      section: s(16, FontWeight.w500, 24, tracking: 0.15),
+      card: s(12, FontWeight.w500, 18, tracking: 0.1),
+      body: s(14, FontWeight.w400, 20, tracking: 0.25),
+      row: s(14, FontWeight.w400, 20, tracking: 0.25),
+      meta: s(12, FontWeight.w400, 16, tracking: 0.4),
+      badge: s(12, FontWeight.w500, 16),
+      overline: s(14, FontWeight.w500, 20, tracking: 0.1),
     );
   }
 
@@ -556,10 +596,19 @@ enum ShioriDensity {
 /// `context.shiori`.
 @immutable
 class ShioriTokens extends ThemeExtension<ShioriTokens> {
-  ShioriTokens({required this.color, required this.density, String? fontFamily})
-    : text = ShioriType.scaled(density.typeScale, fontFamily: fontFamily);
+  ShioriTokens({
+    required this.color,
+    required this.density,
+    String? fontFamily,
+    this.aniyomi = false,
+  }) : text = aniyomi
+           ? ShioriType.aniyomi(fontFamily: fontFamily)
+           : ShioriType.scaled(density.typeScale, fontFamily: fontFamily);
 
-  const ShioriTokens._(this.color, this.text, this.density);
+  const ShioriTokens._(this.color, this.text, this.density, this.aniyomi);
+
+  /// Drawn as Aniyomi draws it, rather than in Shiori's own style.
+  final bool aniyomi;
 
   final ShioriColors color;
 
@@ -572,13 +621,14 @@ class ShioriTokens extends ThemeExtension<ShioriTokens> {
   ShioriTokens copyWith({ShioriColors? color, ShioriDensity? density}) =>
       ShioriTokens._(
         color ?? this.color,
-        density == null
+        density == null || aniyomi
             ? text
             : ShioriType.scaled(
                 density.typeScale,
                 fontFamily: text.body.fontFamily,
               ),
         density ?? this.density,
+        aniyomi,
       );
 
   @override
@@ -588,6 +638,7 @@ class ShioriTokens extends ThemeExtension<ShioriTokens> {
       ShioriColors.lerp(color, other.color, t),
       ShioriType.lerp(text, other.text, t),
       t < 0.5 ? density : other.density,
+      t < 0.5 ? aniyomi : other.aniyomi,
     );
   }
 

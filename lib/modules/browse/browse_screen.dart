@@ -15,7 +15,9 @@ import 'package:mangayomi/modules/browse/extension/extension_screen.dart';
 import 'package:mangayomi/modules/browse/sources/sources_screen.dart';
 import 'package:mangayomi/modules/widgets/entry_badge_chip.dart';
 import 'package:mangayomi/modules/widgets/tv_row_button.dart';
+import 'package:mangayomi/modules/main_view/nav_groups.dart';
 import 'package:mangayomi/modules/main_view/providers/tv_mode_provider.dart';
+import 'package:mangayomi/modules/library/widgets/aniyomi_search_toolbar.dart';
 import 'package:mangayomi/modules/library/widgets/search_text_form_field.dart';
 import 'package:mangayomi/services/fetch_sources_list.dart';
 import 'package:mangayomi/utils/item_type_localization.dart';
@@ -75,19 +77,17 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen>
   // Recomputed live so toggling "Anime only" or hiding a media type updates
   // the tabs without a restart. Defaults to isTv, user-overridable. See #729.
   List<BrowseTab> _computeTabList(bool animeOnly, List<String> hideItems) => [
-    if (!animeOnly && !hideItems.contains("/MangaLibrary"))
-      const BrowseTab(ItemType.manga, BrowseTabKind.sources),
-    if (!hideItems.contains("/AnimeLibrary"))
-      const BrowseTab(ItemType.anime, BrowseTabKind.sources),
-    if (!animeOnly && !hideItems.contains("/NovelLibrary"))
-      const BrowseTab(ItemType.novel, BrowseTabKind.sources),
-    if (!animeOnly && !hideItems.contains("/MangaLibrary"))
-      const BrowseTab(ItemType.manga, BrowseTabKind.extensions),
-    if (!hideItems.contains("/AnimeLibrary"))
-      const BrowseTab(ItemType.anime, BrowseTabKind.extensions),
-    if (!animeOnly && !hideItems.contains("/NovelLibrary"))
-      const BrowseTab(ItemType.novel, BrowseTabKind.extensions),
+    for (final kind in BrowseTabKind.values)
+      for (final type in _mediaOrder)
+        if ((!animeOnly || type == ItemType.anime) &&
+            !hideItems.contains(libraryRouteFor(type)))
+          BrowseTab(type, kind),
   ];
+
+  /// Aniyomi puts anime before manga everywhere.
+  static List<ItemType> get _mediaOrder => aniyomiUi
+      ? const [ItemType.anime, ItemType.manga, ItemType.novel]
+      : const [ItemType.manga, ItemType.anime, ItemType.novel];
 
   @override
   void initState() {
@@ -266,7 +266,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen>
   void _open(ItemType type, BrowseTabKind kind) {
     final index = _tabList.indexWhere((t) => t.type == type && t.kind == kind);
     if (index >= 0 && index != _tabBarController.index) {
-      if (!isTv) _showPage(type, kind);
+      if (!isTv && !aniyomiUi) _showPage(type, kind);
       _tabBarController.index = index;
       // The other list starts at its top: the switch comes back.
       _headerCollapsed.value = false;
@@ -386,6 +386,100 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen>
     );
   }
 
+  /// Aniyomi's Browse: every media's sources, then every media's
+  /// extensions, in one row of tabs.
+  Widget _buildAniyomiLayout(
+    BuildContext context,
+    BrowseTab currentTab,
+    bool isExtensionTab,
+    AppLocalizations l10n,
+  ) {
+    final tokens = context.shiori;
+    return Scaffold(
+      appBar: AniyomiSearchToolbar(
+        searchEnabled: isExtensionTab,
+        isSearch: isExtensionTab && _isSearch,
+        controller: _textEditingController,
+        title: Text(
+          l10n.browse,
+          style: tokens.text.screenTitle.copyWith(color: tokens.color.fg),
+        ),
+        onSearchOpen: () => setState(() => _isSearch = true),
+        onSearchClose: () {
+          _textEditingController.clear();
+          setState(() => _isSearch = false);
+        },
+        onChanged: (_) => setState(() {}),
+        onClear: () => setState(() {}),
+        onShortcutSearch: isExtensionTab
+            ? null
+            : () => context.push('/globalSearch', extra: (null, currentTab.type)),
+        actions: isExtensionTab
+            ? [
+                if (ref.watch(developerModeStateProvider))
+                  IconButton(
+                    tooltip: l10n.add,
+                    onPressed: () => context.push('/createExtension'),
+                    icon: const Icon(Symbols.add_rounded),
+                  ),
+                IconButton(
+                  tooltip: l10n.filter,
+                  onPressed: () => context.push(
+                    '/ExtensionLang',
+                    extra: currentTab.type,
+                  ),
+                  icon: const Icon(Symbols.translate_rounded),
+                ),
+              ]
+            : [
+                IconButton(
+                  tooltip: l10n.global_search,
+                  onPressed: () => context.push(
+                    '/globalSearch',
+                    extra: (null, currentTab.type),
+                  ),
+                  icon: const Icon(Symbols.travel_explore_rounded),
+                ),
+                IconButton(
+                  tooltip: l10n.filter,
+                  onPressed: () => context.push(
+                    '/sourceFilter',
+                    extra: currentTab.type,
+                  ),
+                  icon: const Icon(Symbols.filter_list_rounded),
+                ),
+              ],
+        bottom: TabBar(
+          controller: _tabBarController,
+          isScrollable: true,
+          tabAlignment: TabAlignment.start,
+          tabs: [
+            for (final tab in _tabList)
+              if (tab.kind == BrowseTabKind.sources)
+                Tab(text: tab.type.localizedSources(l10n))
+              else
+                Tab(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(tab.type.localizedExtensions(l10n)),
+                      ExtensionUpdateNumbersBadge(itemType: tab.type),
+                    ],
+                  ),
+                ),
+          ],
+        ),
+      ),
+      body: TabBarView(
+        controller: _tabBarController,
+        children: [
+          for (final (i, view) in _tabViews().indexed)
+            _KeptTab(key: ValueKey(_tabList[i]), child: view),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     // Recompute the tab list live when "Anime only" or hidden media types
@@ -459,6 +553,9 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen>
     final l10n = l10nLocalizations(context)!;
     if (isTv) {
       return _buildTvLayout(context, currentTab, isExtensionTab, l10n);
+    }
+    if (aniyomiUi) {
+      return _buildAniyomiLayout(context, currentTab, isExtensionTab, l10n);
     }
     final types = [
       for (final tab in _tabList)
@@ -599,6 +696,28 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen>
         ),
       ),
     );
+  }
+}
+
+/// A tab that stays built once opened, so coming back to it shows its list
+/// where it was instead of loading it again.
+class _KeptTab extends StatefulWidget {
+  const _KeptTab({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<_KeptTab> createState() => _KeptTabState();
+}
+
+class _KeptTabState extends State<_KeptTab> with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
   }
 }
 

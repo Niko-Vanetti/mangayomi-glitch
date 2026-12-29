@@ -30,6 +30,7 @@ import 'package:mangayomi/modules/more/settings/browse/providers/browse_state_pr
 import 'package:mangayomi/modules/widgets/bottom_text_widget.dart';
 import 'package:mangayomi/modules/manga/widgets/manga_image_card_widget.dart';
 import 'package:super_sliver_list/super_sliver_list.dart';
+import 'package:mangayomi/modules/browse/global_search/aniyomi_global_search_screen.dart';
 import 'package:mangayomi/modules/widgets/tv_pill.dart';
 import 'package:mangayomi/utils/platform_utils.dart';
 
@@ -88,6 +89,13 @@ class _GlobalSearchScreenState extends ConsumerState<GlobalSearchScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (aniyomiUi) {
+      return AniyomiGlobalSearchScreen(
+        search: widget.search,
+        itemType: widget.itemType,
+      );
+    }
+
     final query = _query.isNotEmpty ? _query : widget.search ?? "";
 
     return Scaffold(

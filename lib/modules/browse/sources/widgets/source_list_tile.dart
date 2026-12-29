@@ -12,6 +12,10 @@ import 'package:mangayomi/modules/widgets/tv_row_button.dart';
 import 'package:mangayomi/providers/l10n_providers.dart';
 import 'package:mangayomi/utils/item_type_localization.dart';
 import 'package:mangayomi/utils/language.dart';
+import 'package:mangayomi/utils/platform_utils.dart';
+
+String _tSource(BuildContext context, {required String en, required String es}) =>
+    Localizations.localeOf(context).languageCode == 'es' ? es : en;
 
 class SourceListTile extends StatelessWidget {
   final ItemType itemType;
@@ -27,6 +31,11 @@ class SourceListTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (aniyomiUi) {
+      return Consumer(
+        builder: (context, ref, child) => _buildAniyomiRow(context, ref),
+      );
+    }
     return Consumer(
       builder: (context, ref, child) => ListTile(
         onTap: () {
@@ -71,6 +80,148 @@ class SourceListTile extends StatelessWidget {
             else
               // The pin's room, kept so Latest lines up with the rows above.
               SizedBox.square(dimension: context.shiori.density.minTarget),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Aniyomi's AnimeSourceItem (BaseBrowseItem + BaseAnimeSourceItem).
+  Widget _buildAniyomiRow(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    final pinned = source.isPinned ?? false;
+    final title = !isLocal
+        ? source.name!
+        : '${context.l10n.local_source} ${source.itemType.localized(context.l10n)}';
+    return InkWell(
+      onTap: () {
+        if (!isLocal) {
+          sourceRepository.markLastUsed(itemType, source.id);
+        }
+        context.push(
+          '/mangaHome',
+          extra: (source, swapPopularLatestGlitch(context)),
+        );
+      },
+      onLongPress: isLocal ? null : () => _showAniyomiOptions(context),
+      onSecondaryTap: isLocal ? null : () => _showAniyomiOptions(context),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            SourceIcon(iconUrl: source.iconUrl, size: 40),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: scheme.onSurface,
+                      ),
+                    ),
+                    if (!isLocal)
+                      Row(
+                        spacing: 4,
+                        children: [
+                          Flexible(
+                            fit: FlexFit.loose,
+                            child: Text(
+                              languageName(context, source.lang!.toLowerCase()),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(
+                                    color: scheme.onSurface.withValues(
+                                      alpha: 0.78,
+                                    ),
+                                  ),
+                            ),
+                          ),
+                          if (source.isNsfw ?? false)
+                            Text(
+                              '18+',
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(color: scheme.error),
+                            ),
+                        ],
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: () =>
+                  openSourceLatestGlitch(context, source, itemType),
+              style: TextButton.styleFrom(foregroundColor: scheme.primary),
+              child: Text(sourceLatestLabelGlitch(context, ref)),
+            ),
+            if (!isLocal)
+              IconButton(
+                onPressed: () {
+                  sourceRepository.save(source..isPinned = !pinned);
+                },
+                tooltip: pinned
+                    ? _tSource(context, en: 'Unpin', es: 'Desfijar')
+                    : context.l10n.pin,
+                icon: Icon(
+                  Symbols.push_pin_rounded,
+                  fill: pinned ? 1 : 0,
+                  color: pinned
+                      ? scheme.primary
+                      : scheme.onSurface.withValues(alpha: 0.78),
+                ),
+              )
+            else
+              const SizedBox.square(dimension: 48),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showAniyomiOptions(BuildContext context) {
+    final pinned = source.isPinned ?? false;
+    return showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(source.name ?? ''),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            InkWell(
+              onTap: () {
+                sourceRepository.save(source..isPinned = !pinned);
+                Navigator.pop(ctx);
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                child: Text(
+                  pinned
+                      ? _tSource(ctx, en: 'Unpin', es: 'Desfijar')
+                      : ctx.l10n.pin,
+                ),
+              ),
+            ),
+            InkWell(
+              onTap: () {
+                sourceRepository.save(source..isActive = false);
+                Navigator.pop(ctx);
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                child: Text(
+                  _tSource(ctx, en: 'Disable', es: 'Deshabilitar'),
+                ),
+              ),
+            ),
           ],
         ),
       ),
@@ -215,7 +366,7 @@ class SourceIcon extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: context.shiori.color.ink2,
-        borderRadius: BorderRadius.circular(ShioriShape.cover),
+        borderRadius: BorderRadius.circular(aniyomiUi ? 4 : ShioriShape.cover),
       ),
       child: url.isEmpty
           ? placeholder

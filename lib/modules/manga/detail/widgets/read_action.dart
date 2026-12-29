@@ -45,9 +45,16 @@ Chapter? firstUnreadChapterFor(Manga manga) {
 /// stopped, or start the series. It replaces a floating button that covered
 /// the chapter list it was about.
 class ReadActionButton extends ConsumerWidget {
-  const ReadActionButton({super.key, required this.manga});
+  const ReadActionButton({
+    super.key,
+    required this.manga,
+    this.floating = false,
+  });
 
   final Manga manga;
+
+  /// Aniyomi's floating button, over the chapter list's corner.
+  final bool floating;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -65,6 +72,21 @@ class ReadActionButton extends ConsumerWidget {
     // open the list's first chapter, the newest on most sources.
     final next = resume == null ? firstUnreadChapterFor(manga) : null;
     final anyRead = chapters.any((c) => c.isRead ?? false);
+    // The label names the chapter, so open exactly that one: without
+    // ignoreIsRead a read chapter would skip ahead to the first unread.
+    void open() => resume != null
+        ? resume.pushToReaderView(context, ignoreIsRead: true)
+        : (next ?? chapters.first).pushToReaderView(context);
+    if (floating) {
+      return FloatingActionButton.extended(
+        heroTag: null,
+        elevation: 3,
+        icon: const Icon(Symbols.play_arrow_rounded, fill: 1),
+        label: Text(resume != null || anyRead ? l10n.resume : start),
+        tooltip: (resume ?? next)?.name,
+        onPressed: open,
+      );
+    }
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         ShioriSpace.s16,
@@ -80,11 +102,7 @@ class ReadActionButton extends ConsumerWidget {
             : next != null && anyRead && !(next.isRead ?? false)
             ? '${l10n.continue_reading} · ${next.name}'
             : start,
-        // The label names the chapter, so open exactly that one: without
-        // ignoreIsRead a read chapter would skip ahead to the first unread.
-        onPressed: () => resume != null
-            ? resume.pushToReaderView(context, ignoreIsRead: true)
-            : (next ?? chapters.first).pushToReaderView(context),
+        onPressed: open,
       ),
     );
   }

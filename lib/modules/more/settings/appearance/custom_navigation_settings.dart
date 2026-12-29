@@ -40,7 +40,8 @@ class _CustomNavigationSettingsState
                   onChanged: (v) =>
                       ref.read(animeOnlyTvModeProvider.notifier).set(v),
                 ),
-              ShioriSwitchRow(
+              // The desktop rail has neither way of folding destinations.
+              if (!aniyomiUi) ShioriSwitchRow(
                 title: l10n.group_nav_destinations,
                 subtitle: l10n.group_nav_destinations_subtitle,
                 value: ref.watch(navGroupingProvider),
@@ -48,7 +49,7 @@ class _CustomNavigationSettingsState
               ),
               // The older, mobile-only way of folding the libraries; the
               // grouping above supersedes it while it is on.
-              if (!ref.watch(navGroupingProvider))
+              if (!aniyomiUi && !ref.watch(navGroupingProvider))
                 ShioriSwitchRow(
                   title: l10n.merge_library_nav_mobile,
                   value: mergeLibraryNavMobile,

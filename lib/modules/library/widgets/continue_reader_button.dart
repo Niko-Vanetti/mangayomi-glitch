@@ -7,16 +7,21 @@ import 'package:mangayomi/modules/manga/detail/widgets/read_action.dart';
 import 'package:mangayomi/modules/more/providers/incognito_mode_state_provider.dart';
 import 'package:mangayomi/providers/l10n_providers.dart';
 import 'package:mangayomi/utils/extensions/chapter_extensions.dart';
+import 'package:mangayomi/utils/platform_utils.dart';
 import 'package:shiori/shiori.dart';
 
 class ContinueReaderButton extends ConsumerWidget {
   final Manga entry;
   final Settings settings;
 
+  /// Compact 28dp variant used in Aniyomi's compact grid and list rows.
+  final bool compact;
+
   const ContinueReaderButton({
     super.key,
     required this.entry,
     required this.settings,
+    this.compact = false,
   });
 
   @override
@@ -25,6 +30,33 @@ class ContinueReaderButton extends ConsumerWidget {
     // the same scanlator-aware count as the unread badge, so the two agree.
     if (continueUnreadGlitch(ref, entry, settings) == 0) { // GLITCH
       return const SizedBox.shrink();
+    }
+    if (aniyomiUi) {
+      final scheme = Theme.of(context).colorScheme;
+      final size = compact ? 28.0 : 32.0;
+      final iconSize = compact ? 16.0 : 20.0;
+      return Semantics(
+        button: true,
+        label: context.l10n.resume,
+        child: Material(
+          color: scheme.primaryContainer.withValues(alpha: 0.9),
+          // shiori: Aniyomi's own value, for its desktop look
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => _resume(context, ref),
+            child: SizedBox.square(
+              dimension: size,
+              child: Icon(
+                Symbols.play_arrow_rounded,
+                fill: 1,
+                size: iconSize,
+                color: scheme.onPrimaryContainer,
+              ),
+            ),
+          ),
+        ),
+      );
     }
     // The button looks the same regardless of history, so the last-read
     // chapter is resolved on tap — a live watch per grid cell made scrolling

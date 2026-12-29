@@ -36,6 +36,41 @@ class MangasCardSelector extends StatelessWidget {
         ),
       );
     }
+    if (aniyomiUi) {
+      final scheme = Theme.of(context).colorScheme;
+      return Padding(
+        padding: const EdgeInsetsDirectional.only(end: 8),
+        child: FilterChip(
+          selected: selected,
+          showCheckmark: false,
+          selectedColor: scheme.secondaryContainer,
+          shape: RoundedRectangleBorder(
+            // shiori: Aniyomi's own value, for its desktop look
+            borderRadius: BorderRadius.circular(8),
+          ),
+          side: selected
+              ? BorderSide.none
+              : BorderSide(color: scheme.outline),
+          avatar: Icon(
+            icon,
+            size: 18,
+            fill: selected ? 1 : 0,
+            color: selected
+                ? scheme.onSecondaryContainer
+                : scheme.onSurfaceVariant,
+          ),
+          label: Text(
+            text,
+            style: TextStyle(
+              color: selected
+                  ? scheme.onSecondaryContainer
+                  : scheme.onSurfaceVariant,
+            ),
+          ),
+          onSelected: (_) => onPressed(),
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsetsDirectional.only(
         start: ShioriSpace.s8,

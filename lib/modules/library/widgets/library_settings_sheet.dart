@@ -2,6 +2,7 @@ import 'package:mangayomi/glitch/modules/library/tv_home_options_glitch.dart'; /
 import 'package:mangayomi/glitch/utils/widget_wrap_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:mangayomi/modules/library/widgets/active_filter_chips.dart';
+import 'package:mangayomi/modules/library/widgets/aniyomi_library_settings_dialog.dart';
 import 'package:mangayomi/modules/library/widgets/continue_shelf.dart';
 import 'package:shiori/shiori.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -26,6 +27,15 @@ void showLibrarySettingsSheet({
   required ItemType itemType,
   required List<Manga> entries,
 }) {
+  if (aniyomiUi) {
+    showAniyomiLibrarySettingsDialog(
+      context: context,
+      settings: settings,
+      itemType: itemType,
+      entries: entries,
+    );
+    return;
+  }
   final l10n = l10nLocalizations(context)!;
   customDraggableTabBar(
     tabs: [
@@ -484,7 +494,7 @@ class _DisplayTab extends ConsumerWidget {
                         .set(!showNumbersOfItems);
                   },
                 ),
-                Consumer(
+                if (!aniyomiUi) Consumer(
                   builder: (context, ref, _) {
                     final showShelf = ref.watch(continueShelfProvider);
                     return ListTileChapterFilter(

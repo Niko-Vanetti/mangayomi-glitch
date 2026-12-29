@@ -14,6 +14,13 @@ final bool isMobile = Platform.isAndroid || Platform.isIOS;
 /// macOS or iOS
 final bool isApple = Platform.isMacOS || Platform.isIOS;
 
+/// Whether the interface is Aniyomi's: its colours, its flat navigation, its
+/// library, browse and More screens.
+///
+/// The desktop app turns it on at startup and has no other look. Off
+/// everywhere else, so phones, televisions and tests keep theirs.
+bool aniyomiUi = false;
+
 /// Linux with GTK talking to a Wayland compositor, XWayland excluded.
 final bool isLinuxWayland =
     Platform.isLinux && isWaylandSession(Platform.environment);

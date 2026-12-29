@@ -149,7 +149,10 @@ class _TabletLayoutState extends State<MainTabletLayout> {
       useIndicator: true,
       // Centre the tabs rather than bunching them under the logo with dead
       // space below. Off-TV keeps the default top alignment.
-      groupAlignment: isTv ? 0.0 : null,
+      groupAlignment: isTv || aniyomiUi ? 0.0 : null,
+      minWidth: aniyomiUi ? 80 : null,
+      // Every destination has its own place, more than a short window holds.
+      scrollable: aniyomiUi,
       // Brand the rail on TV: the app glyph, then the beta flag under it.
       leading: isTv ? const _TvRailHeader() : null,
       // A TV is read from across a room, so the desktop defaults (24px icons,
@@ -206,11 +209,15 @@ class _TabletLayoutState extends State<MainTabletLayout> {
           child: Stack(
             children: [
               NavigationRailTheme(
-                data: NavigationRailThemeData(
-                  indicatorShape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(ShioriShape.sheet),
-                  ),
-                ),
+                data: aniyomiUi
+                    ? Theme.of(context).navigationRailTheme
+                    : NavigationRailThemeData(
+                        indicatorShape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(
+                            ShioriShape.sheet,
+                          ),
+                        ),
+                      ),
                 // On Android TV the rail destination's default d-pad focus
                 // overlay is too faint to see from across a room. The
                 // destination InkResponse draws its focus highlight from the
@@ -259,7 +266,8 @@ class _TabletLayoutState extends State<MainTabletLayout> {
       '/trackerLibrary',
     };
 
-    return (location == null || validLocations.contains(location)) ? 100 : 0;
+    if (location != null && !validLocations.contains(location)) return 0;
+    return aniyomiUi ? 80 : 100;
   }
 }
 

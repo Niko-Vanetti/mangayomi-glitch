@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:mangayomi/glitch/providers/chapter_number_notice_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 import 'package:mangayomi/modules/manga/detail/widgets/missing_chapters_label.dart';
@@ -16,6 +17,8 @@ import 'package:mangayomi/modules/manga/detail/detail_overflow_actions.dart';
 import 'package:mangayomi/modules/manga/detail/providers/isar_providers.dart';
 import 'package:mangayomi/modules/manga/detail/providers/state_providers.dart';
 import 'package:mangayomi/modules/manga/detail/tv/tv_anime_detail_view.dart';
+import 'package:mangayomi/modules/manga/detail/widgets/aniyomi_detail_widgets.dart';
+import 'package:mangayomi/modules/manga/detail/widgets/aniyomi_episode_settings_dialog.dart';
 import 'package:mangayomi/modules/manga/detail/widgets/chapter_filter_sort_bottom_sheet.dart';
 import 'package:mangayomi/modules/manga/detail/widgets/detail_app_bar.dart';
 import 'package:mangayomi/modules/manga/detail/widgets/detail_banner.dart';
@@ -220,7 +223,9 @@ class _MangaDetailViewState extends ConsumerState<MangaDetailView>
               children: [
                 if (context.isTablet)
                   SizedBox(
-                    width: context.width(0.5),
+                    width: aniyomiUi
+                        ? min(context.width(0.5), 450)
+                        : context.width(0.5),
                     height: context.height(1),
                     child: SingleChildScrollView(
                       child: MangaInfoHeader(
@@ -230,6 +235,7 @@ class _MangaDetailViewState extends ConsumerState<MangaDetailView>
                         action: widget.action!,
                         chapterLength: chapters.length,
                         onJumpToCurrent: onJumpToCurrent,
+                        onShowFilterMenu: _showDraggableMenu,
                       ),
                     ),
                   ),
@@ -243,7 +249,7 @@ class _MangaDetailViewState extends ConsumerState<MangaDetailView>
                       controller: _scrollController,
                       slivers: [
                         SliverPadding(
-                          padding: const EdgeInsets.only(top: 0, bottom: 60),
+                          padding: EdgeInsets.only(bottom: aniyomiUi ? 96 : 60),
                           sliver: SuperSliverList.builder(
                             listController: _listController,
                             itemCount: chapters.length + 1,
@@ -251,6 +257,55 @@ class _MangaDetailViewState extends ConsumerState<MangaDetailView>
                               final l10n = l10nLocalizations(context)!;
                               int finalIndex = index - 1;
                               if (index == 0) {
+                                if (aniyomiUi) {
+                                  if (context.isTablet) {
+                                    return AniyomiItemHeader(
+                                      manga: widget.manga!,
+                                      count: chapters.length,
+                                      enabled: !isLongPressed,
+                                      onClick: _showDraggableMenu,
+                                      onJumpToCurrent: onJumpToCurrent,
+                                      onAddLocal: isLocalArchive
+                                          ? () async {
+                                              final manga = widget.manga;
+                                              if (manga!.source == 'torrent') {
+                                                addTorrent(
+                                                  context,
+                                                  manga: manga,
+                                                );
+                                              } else {
+                                                final splitChapters =
+                                                    manga.itemType ==
+                                                            ItemType.novel
+                                                        ? await showSplitChaptersDialog(
+                                                            context,
+                                                          )
+                                                        : true;
+                                                if (!context.mounted) return;
+                                                await ref.watch(
+                                                  importArchivesFromFileProvider(
+                                                    itemType: manga.itemType,
+                                                    manga,
+                                                    init: false,
+                                                    splitChapters:
+                                                        splitChapters,
+                                                  ).future,
+                                                );
+                                              }
+                                            }
+                                          : null,
+                                    );
+                                  }
+                                  return MangaInfoHeader(
+                                    manga: widget.manga!,
+                                    isLocalArchive: isLocalArchive,
+                                    titleDescription: widget.titleDescription!,
+                                    action: widget.action!,
+                                    chapterLength: chapters.length,
+                                    onJumpToCurrent: onJumpToCurrent,
+                                    onShowFilterMenu: _showDraggableMenu,
+                                  );
+                                }
                                 return context.isTablet
                                     ? Column(
                                         children: [
@@ -388,6 +443,14 @@ class _MangaDetailViewState extends ConsumerState<MangaDetailView>
                                         ),
                                       );
                               }
+                              if (aniyomiUi) {
+                                return AniyomiEpisodeListItem(
+                                  chapter: chapters[finalIndex],
+                                  manga: widget.manga!,
+                                  allChapters: chapters,
+                                  sourceExist: widget.sourceExist,
+                                );
+                              }
                               return ChapterListTileWidget(
                                 chapter: chapters[finalIndex],
                                 manga: widget.manga!,
@@ -405,6 +468,9 @@ class _MangaDetailViewState extends ConsumerState<MangaDetailView>
               ],
             ),
           ),
+          floatingActionButton: aniyomiUi
+              ? ReadActionButton(manga: widget.manga!, floating: true)
+              : null,
           bottomNavigationBar: Builder(
             builder: (context) {
               final chap = ref.watch(chaptersListStateProvider);
@@ -643,6 +709,15 @@ class _MangaDetailViewState extends ConsumerState<MangaDetailView>
   }
 
   void _showDraggableMenu() {
+    if (aniyomiUi) {
+      showAniyomiEpisodeSettingsDialog(
+        context: context,
+        manga: widget.manga!,
+        itemType: widget.itemType,
+        isLocalArchive: isLocalArchive,
+      );
+      return;
+    }
     showChapterFilterSortBottomSheet(
       context: context,
       ref: ref,

@@ -14,10 +14,13 @@ import 'package:mangayomi/modules/library/widgets/base_library_tab_screen.dart';
 import 'package:mangayomi/modules/widgets/custom_sliver_grouped_list_view.dart';
 
 import 'package:mangayomi/repositories/history_repository.dart';
+import 'package:mangayomi/repositories/manga_repository.dart';
+import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/history.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/modules/history/providers/isar_providers.dart';
 import 'package:mangayomi/providers/l10n_providers.dart';
+import 'package:mangayomi/utils/chapter_recognition.dart';
 import 'package:mangayomi/utils/constant.dart';
 import 'package:mangayomi/utils/date.dart';
 import 'package:mangayomi/utils/extensions/chapter_extensions.dart';
@@ -163,16 +166,30 @@ class _HistoryTabState extends ConsumerState<HistoryTab>
                   forHistoryValue: true,
                   useRelativeTimesTamps: false,
                 ),
-                groupSeparatorBuilder: (String groupByValue) =>
-                    ShioriSectionHeader(
-                      overline: true,
-                      title: dateFormat(
-                        null,
-                        context: context,
-                        stringDate: groupByValue,
-                        ref: ref,
+                groupSeparatorBuilder: (String groupByValue) {
+                  final label = dateFormat(
+                    null,
+                    context: context,
+                    stringDate: groupByValue,
+                    ref: ref,
+                  );
+                  if (aniyomiUi) {
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 8,
                       ),
-                    ),
+                      child: Text(
+                        label,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w500,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    );
+                  }
+                  return ShioriSectionHeader(overline: true, title: label);
+                },
                 itemBuilder: (context, History element) {
                   final chapter = chapterById[element.chapterId]!;
                   final manga = mangaById[chapter.mangaId]!;
@@ -201,6 +218,15 @@ class _HistoryTabState extends ConsumerState<HistoryTab>
                           ),
                         ),
                       ],
+                    );
+                  }
+                  if (aniyomiUi) {
+                    return _aniyomiRow(
+                      context,
+                      manga: manga,
+                      chapter: chapter,
+                      date: element.date!,
+                      onRemove: () => _remove(l10n, element.id),
                     );
                   }
                   return _row(
@@ -272,11 +298,11 @@ class _HistoryTabState extends ConsumerState<HistoryTab>
     );
   }
 
-  Widget _getCoverImage(Manga manga) {
-    const width = _thumbHeight * coverAspect;
+  Widget _getCoverImage(Manga manga, {double height = _thumbHeight}) {
+    final width = height * coverAspect;
     return DeferredCoverImage(
       width: width,
-      height: _thumbHeight,
+      height: height,
       builder: (context) => manga.customCoverImage != null
           ? Image(image: glitchCustomCoverProvider(manga)) // GLITCH
           : cachedCoverImageGlitch( // GLITCH
@@ -291,10 +317,135 @@ class _HistoryTabState extends ConsumerState<HistoryTab>
                 manga.customCoverFromTracker ?? manga.imageUrl ?? "",
               ),
               width: width,
-              height: _thumbHeight,
+              height: height,
               fit: BoxFit.cover,
             ),
     );
+  }
+
+  /// Aniyomi's AnimeHistoryItem: 96dp row, 2:3 book cover, SemiBold title,
+  /// "Ep. N - time" subtitle, optional favorite button and delete icon.
+  Widget _aniyomiRow(
+    BuildContext context, {
+    required Manga manga,
+    required Chapter chapter,
+    required String date,
+    required VoidCallback onRemove,
+  }) {
+    final l10n = l10nLocalizations(context)!;
+    final scheme = Theme.of(context).colorScheme;
+    final textStyle = (Theme.of(context).textTheme.bodyMedium ??
+            // shiori: Aniyomi's own value, for its desktop look
+            const TextStyle(fontSize: 14))
+        .copyWith(color: scheme.onSurface);
+    const coverHeight = 80.0;
+    const coverWidth = coverHeight * coverAspect;
+    return InkWell(
+      onTap: () => chapter.pushToReaderView(context),
+      child: SizedBox(
+        height: 96,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Semantics(
+                button: true,
+                label: manga.name,
+                child: GestureDetector(
+                  onTap: () =>
+                      context.push('/manga-reader/detail', extra: manga.id),
+                  child: ClipRRect(
+                    // shiori: Aniyomi's own value, for its desktop look
+                    borderRadius: BorderRadius.circular(4),
+                    child: SizedBox(
+                      width: coverWidth,
+                      height: coverHeight,
+                      child: ColoredBox(
+                        // shiori: Aniyomi's own value, for its desktop look
+                        color: const Color(0x1F888888),
+                        child: _getCoverImage(manga, height: coverHeight),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 16, end: 8),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        manga.name ?? '',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: textStyle.copyWith(fontWeight: FontWeight.w600),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          _aniyomiSubtitle(context, manga, chapter, date),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: textStyle,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              if (!(manga.favorite ?? false))
+                IconButton(
+                  tooltip: l10n.add_to_library,
+                  onPressed: () {
+                    manga.favorite = true;
+                    manga.dateAdded = DateTime.now().millisecondsSinceEpoch;
+                    mangaRepository.save(manga);
+                  },
+                  icon: Icon(
+                    Symbols.favorite_rounded,
+                    fill: 0,
+                    color: scheme.onSurface,
+                  ),
+                ),
+              IconButton(
+                tooltip: l10n.remove,
+                onPressed: onRemove,
+                icon: Icon(Symbols.delete_rounded, color: scheme.onSurface),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  String _aniyomiSubtitle(
+    BuildContext context,
+    Manga manga,
+    Chapter chapter,
+    String date,
+  ) {
+    final seenAt = dateFormatHour(date, context);
+    final (_, ep) = ChapterRecognition().rawSeasonAndNumber(
+      manga.name ?? '',
+      chapter.name ?? '',
+    );
+    if (ep != null && ep >= 0) {
+      final numStr = ep == ep.roundToDouble()
+          ? ep.toInt().toString()
+          : ep.toString();
+      final prefix = manga.itemType == ItemType.anime
+          ? 'Ep.'
+          : (Localizations.localeOf(context).languageCode == 'es'
+              ? 'Cap.'
+              : 'Ch.');
+      return '$prefix $numStr - $seenAt';
+    }
+    final name = chapter.name?.trim() ?? '';
+    return name.isNotEmpty ? '$name - $seenAt' : seenAt;
   }
 
   /// Removes one row at once, with "Undo" in the toast. Removing a line of

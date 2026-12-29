@@ -65,6 +65,8 @@ final lightThemeProvider = Provider<ThemeData>((ref) {
       blendLevel: ref.watch(blendLevelStateProvider).toInt(),
       density: _density,
       fontFamily: fontFamily,
+      aniyomi: aniyomiUi,
+      aniyomiScheme: ThemeAA.aniyomi(schemeIndex),
     ),
   );
 });
@@ -85,6 +87,8 @@ final darkThemeProvider = Provider<ThemeData>((ref) {
       density: _density,
       pureBlack: ref.watch(pureBlackDarkModeStateProvider),
       fontFamily: fontFamily,
+      aniyomi: aniyomiUi,
+      aniyomiScheme: ThemeAA.aniyomi(schemeIndex),
     ),
   );
 });

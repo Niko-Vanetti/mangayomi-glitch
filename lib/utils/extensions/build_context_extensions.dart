@@ -1,3 +1,4 @@
+import 'package:mangayomi/utils/platform_utils.dart';
 import 'package:mangayomi/glitch/utils/duo_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
 
@@ -68,7 +69,10 @@ extension BuildContextExtensions on BuildContext {
   /// remote can actually focus.
   bool prefersNavRail({required bool useFloatingNav}) {
     if (useFloatingNav) return false;
-    return sizeWantsNavRail(MediaQuery.of(this).size);
+    final size = MediaQuery.of(this).size;
+    // A desktop window keeps its rail however short it is made.
+    if (aniyomiUi) return size.width >= 600;
+    return sizeWantsNavRail(size);
   }
 
   /// Wide enough to put labels beside the icons rather than icons alone.

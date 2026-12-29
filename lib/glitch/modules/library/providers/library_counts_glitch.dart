@@ -64,7 +64,7 @@ class LibraryEntryCountsGlitch {
 
 Widget categoryBadgeGlitch(int count) => Padding(
   padding: const EdgeInsetsDirectional.only(start: ShioriSpace.s4),
-  child: EntryBadgeChip(label: count.toString()),
+  child: CountPill(count),
 );
 
 Map<int, int> categoryTotalsGlitch(List<Manga> visible) {

@@ -28,3 +28,11 @@ flutter:
     - family: Figtree
       fonts:
         - asset: assets/fonts/Figtree/Figtree-Variable.ttf
+    # Aniyomi's face, for the desktop interface. Apache-2.0.
+    - family: Roboto
+      fonts:
+        - asset: assets/fonts/Roboto/roboto-regular.ttf
+        - asset: assets/fonts/Roboto/roboto-medium.ttf
+          weight: 500
+        - asset: assets/fonts/Roboto/roboto-bold.ttf
+          weight: 700

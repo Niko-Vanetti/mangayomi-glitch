@@ -107,7 +107,10 @@ class ShioriSettingRow extends StatelessWidget {
         autofocus: autofocus,
         enabled: enabled,
         leading: _leading(icon, destructive ? error : null),
-        title: Text(title, style: destructive ? TextStyle(color: error) : null),
+        title: Text(
+          title,
+          style: _titleStyle(tokens, destructive ? error : null),
+        ),
         subtitle: subtitle == null || subtitle!.isEmpty
             ? null
             : Text(subtitle!, maxLines: 3, overflow: TextOverflow.ellipsis),
@@ -188,7 +191,7 @@ class ShioriSwitchRow extends StatelessWidget {
       SwitchListTile(
         autofocus: autofocus,
         secondary: _leading(icon),
-        title: Text(title),
+        title: Text(title, style: _titleStyle(tokens)),
         subtitle: subtitleText,
         value: value,
         onChanged: onChanged,
@@ -547,6 +550,25 @@ class _LeadingIcon extends StatelessWidget {
   final Color? color;
 
   @override
-  Widget build(BuildContext context) =>
-      Icon(icon, color: color, size: context.shiori.scaled(24));
+  Widget build(BuildContext context) {
+    final tokens = context.shiori;
+    return Icon(
+      icon,
+      color: color ?? (tokens.aniyomi ? tokens.color.accentInk : null),
+      size: tokens.scaled(24),
+    );
+  }
 }
+
+/// A row's title: a size up in Aniyomi's style, as its preferences are set.
+TextStyle? _titleStyle(ShioriTokens tokens, [Color? color]) => tokens.aniyomi
+    ? tokens.text.row.copyWith(
+        // shiori: Aniyomi's own value, for its desktop look
+        fontSize: 16,
+        letterSpacing: 0,
+        height: 1.5,
+        color: color,
+      )
+    : color == null
+    ? null
+    : TextStyle(color: color);

@@ -11,6 +11,7 @@ import 'package:mangayomi/repositories/manga_repository.dart';
 import 'package:mangayomi/repositories/update_repository.dart';
 import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/manga.dart';
+import 'package:mangayomi/models/update.dart';
 import 'package:mangayomi/modules/updates/providers/updates_last_seen_provider.dart';
 import 'package:mangayomi/modules/updates/widgets/series_updates.dart';
 import 'package:mangayomi/modules/updates/widgets/update_chapter_list_tile_widget.dart';
@@ -67,13 +68,15 @@ class _UpdatesScreenState extends BaseLibraryTabScreenState<UpdatesScreen> {
 
   @override
   Widget buildTab(ItemType type) {
+    final tab = UpdateTab(
+      itemType: type,
+      query: textEditingController.text,
+      isLoading: _isLoading,
+    );
+    if (aniyomiUi) return tab;
     return Padding(
       padding: const EdgeInsets.only(top: ShioriSpace.s12),
-      child: UpdateTab(
-        itemType: type,
-        query: textEditingController.text,
-        isLoading: _isLoading,
-      ),
+      child: tab,
     );
   }
 
@@ -281,6 +284,112 @@ class _UpdateTabState extends ConsumerState<UpdateTab>
               ),
             );
             if (resolved.isNotEmpty) {
+              if (aniyomiUi) {
+                return CustomScrollView(
+                  slivers: [
+                    if (lastUpdated != null)
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 8,
+                          ),
+                          child: Text(
+                            l10n.library_last_updated(
+                              dateFormat(
+                                lastUpdated.toString(),
+                                ref: ref,
+                                context: context,
+                                showHOURorMINUTE: true,
+                              ),
+                            ),
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(
+                                  fontStyle: FontStyle.italic,
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurface,
+                                ),
+                          ),
+                        ),
+                      ),
+                    CustomSliverGroupedListView<Update, String>(
+                      elements: resolved,
+                      groupBy: (u) => dateFormat(
+                        u.date!,
+                        context: context,
+                        ref: ref,
+                        forHistoryValue: true,
+                        useRelativeTimesTamps: false,
+                      ),
+                      groupSeparatorBuilder: (String groupByValue) {
+                        final day = [
+                          for (final u in resolved)
+                            if (dateFormat(
+                                  u.date!,
+                                  context: context,
+                                  ref: ref,
+                                  forHistoryValue: true,
+                                  useRelativeTimesTamps: false,
+                                ) ==
+                                groupByValue)
+                              chapterByUpdateId[u.id]!,
+                        ];
+                        final canDownload =
+                            !isTv &&
+                            day.any((c) {
+                              final entry = downloadRepository.getByChapterId(
+                                c.id,
+                              );
+                              return entry == null ||
+                                  !(entry.isDownload ?? false);
+                            });
+                        final scheme = Theme.of(context).colorScheme;
+                        return Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  dateFormat(
+                                    null,
+                                    context: context,
+                                    stringDate: groupByValue,
+                                    ref: ref,
+                                  ),
+                                  style: Theme.of(context).textTheme.bodyMedium
+                                      ?.copyWith(
+                                        fontWeight: FontWeight.w500,
+                                        color: scheme.onSurfaceVariant,
+                                      ),
+                                ),
+                              ),
+                              if (canDownload)
+                                TextButton(
+                                  onPressed: () => _downloadDay(day),
+                                  child: Text(l10n.download_all),
+                                ),
+                            ],
+                          ),
+                        );
+                      },
+                      itemBuilder: (context, element) {
+                        final chapter = chapterByUpdateId[element.id]!;
+                        final manga = mangaById[chapter.mangaId]!;
+                        return UpdateChapterListTileWidget(
+                          chapter: chapter,
+                          manga: manga,
+                          sourceExist: true,
+                        );
+                      },
+                      itemComparator: (a, b) =>
+                          (a.date ?? '').compareTo(b.date ?? ''),
+                      order: GroupedListOrder.DESC,
+                    ),
+                    const NavigationBottomSpaceGlitch(), // GLITCH
+                  ],
+                );
+              }
               return CustomScrollView(
                 slivers: [
                   if (lastUpdated != null)

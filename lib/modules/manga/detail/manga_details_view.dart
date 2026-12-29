@@ -1,5 +1,8 @@
+import 'package:mangayomi/utils/extensions/build_context_extensions.dart';
+import 'package:mangayomi/utils/platform_utils.dart';
 import '../../../glitch/modules/manga/detail/widgets/author_link_glitch.dart'; // GLITCH
 import 'package:material_ui/material_ui.dart';
+import 'package:mangayomi/modules/manga/detail/widgets/aniyomi_detail_widgets.dart';
 import 'package:mangayomi/modules/manga/detail/widgets/detail_header_action.dart';
 import 'package:shiori/shiori.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -174,16 +177,100 @@ class _MangaDetailsViewState extends ConsumerState<MangaDetailsView> {
       body: MangaDetailView(
         titleDescription: Builder(
           builder: (context) {
+            if (aniyomiUi) {
+              final scheme = Theme.of(context).colorScheme;
+              final centred = context.isTablet;
+              final artist = widget.manga.artist?.trim() ?? '';
+              final author = widget.manga.author?.trim() ?? '';
+              final subColor = scheme.onSurface.withValues(alpha: 0.78);
+              final textStyle = (Theme.of(context).textTheme.bodyMedium ??
+                      // shiori: Aniyomi's own value, for its desktop look
+                      const TextStyle(fontSize: 14))
+                  .copyWith(color: subColor);
+              return Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Column(
+                  crossAxisAlignment: centred
+                      ? CrossAxisAlignment.center
+                      : CrossAxisAlignment.start,
+                  spacing: 2,
+                  children: [
+                    Wrap(
+                      alignment: centred
+                          ? WrapAlignment.center
+                          : WrapAlignment.start,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 4,
+                      children: [
+                        Icon(Symbols.person_rounded, size: 16, color: subColor),
+                        AuthorLinkGlitch(
+                          manga: widget.manga,
+                          sourceExist: widget.sourceExist,
+                        ),
+                      ],
+                    ),
+                    if (artist.isNotEmpty && artist != author)
+                      Wrap(
+                        alignment: centred
+                            ? WrapAlignment.center
+                            : WrapAlignment.start,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 4,
+                        children: [
+                          Icon(Symbols.brush_rounded, size: 16, color: subColor),
+                          Text(artist, style: textStyle),
+                        ],
+                      ),
+                    const SizedBox(height: 2),
+                    Wrap(
+                      alignment: centred
+                          ? WrapAlignment.center
+                          : WrapAlignment.start,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 4,
+                      children: [
+                        Icon(
+                          getMangaStatusIcon(widget.manga.status),
+                          size: 16,
+                          color: subColor,
+                        ),
+                        Text(
+                          getMangaStatusName(widget.manga.status, context),
+                          style: textStyle,
+                        ),
+                        if (!isLocalArchive) ...[
+                          Text('•', style: textStyle),
+                          if (!widget.sourceExist)
+                            Icon(
+                              Symbols.warning_rounded,
+                              color: scheme.error,
+                              size: 16,
+                            ),
+                          Text(widget.manga.source!, style: textStyle),
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
+              );
+            }
             final tokens = context.shiori;
             final meta = tokens.text.meta.copyWith(color: tokens.color.fgMuted);
             final iconSize = tokens.scaled(14);
+            // Under Aniyomi's large cover, centred with the title.
+            final centred = aniyomiUi && context.isTablet;
             return Padding(
               padding: const EdgeInsets.only(top: ShioriSpace.s4),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: centred
+                    ? CrossAxisAlignment.center
+                    : CrossAxisAlignment.start,
                 spacing: 2,
                 children: [
                   Wrap(
+                    alignment: centred
+                        ? WrapAlignment.center
+                        : WrapAlignment.start,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     spacing: ShioriSpace.s4,
                     children: [
@@ -196,6 +283,9 @@ class _MangaDetailsViewState extends ConsumerState<MangaDetailsView> {
                     ],
                   ),
                   Wrap(
+                    alignment: centred
+                        ? WrapAlignment.center
+                        : WrapAlignment.start,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     spacing: ShioriSpace.s4,
                     children: [
@@ -226,7 +316,31 @@ class _MangaDetailsViewState extends ConsumerState<MangaDetailsView> {
             );
           },
         ),
-        action: widget.manga.favorite!
+        action: aniyomiUi
+            ? AniyomiDetailActionButton(
+                icon: Symbols.favorite_rounded,
+                label: widget.manga.favorite!
+                    ? l10n.in_library
+                    : l10n.add_to_library,
+                active: widget.manga.favorite!,
+                onPressed: widget.manga.favorite!
+                    ? () async {
+                        final model = widget.manga;
+                        model.favorite = false;
+                        model.dateAdded = 0;
+                        await mangaRepository.save(model);
+                      }
+                    : () => _onAddToLibraryPressed(context),
+                onLongPress: widget.manga.favorite!
+                    ? () => showCategorySelectionDialog(
+                          context: context,
+                          ref: ref,
+                          itemType: widget.manga.itemType,
+                          singleManga: widget.manga,
+                        )
+                    : null,
+              )
+            : widget.manga.favorite!
             ? DetailHeaderAction(
                 icon: Symbols.favorite_rounded,
                 label: l10n.in_library,

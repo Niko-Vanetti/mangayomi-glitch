@@ -125,7 +125,16 @@ class _CoverViewWidgetState extends State<CoverViewWidget> {
     final motion = ShioriMotion.of(context, ShioriMotion.fast);
     // Multi-selection: the accent veils the cover and a check confirms it,
     // the same treatment as ShioriCover.
-    final selection = showOverlay
+    final aniyomi = tokens.aniyomi;
+    final radius = aniyomi ? 4.0 : ShioriShape.cover;
+    final secondary = Theme.of(context).colorScheme.secondary;
+    final selection = showOverlay && aniyomi
+        // Aniyomi marks the whole cell instead, below, and fades the cover
+        // into that colour.
+        ? Positioned.fill(
+            child: ColoredBox(color: secondary.withValues(alpha: 0.24)),
+          )
+        : showOverlay
         ? Positioned.fill(
             child: ColoredBox(
               color: c.accent.withValues(alpha: Alphas.secondary),
@@ -154,7 +163,7 @@ class _CoverViewWidgetState extends State<CoverViewWidget> {
               decoration: BoxDecoration(
                 // The ring sits outside the clip, its radius grown by its
                 // width so the corners stay concentric with the cover.
-                borderRadius: BorderRadius.circular(ShioriShape.cover + 3),
+                borderRadius: BorderRadius.circular(radius + 3),
                 border: Border.all(
                   color: _focused ? c.accent : Colors.transparent,
                   width: 3,
@@ -162,7 +171,7 @@ class _CoverViewWidgetState extends State<CoverViewWidget> {
               ),
               child: _hero(
                 Material(
-                  borderRadius: BorderRadius.circular(ShioriShape.cover),
+                  borderRadius: BorderRadius.circular(radius),
                   color: widget.image == null ? Colors.transparent : c.ink2,
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
@@ -212,6 +221,16 @@ class _CoverViewWidgetState extends State<CoverViewWidget> {
         ],
       ),
     );
+    if (aniyomi && showOverlay) {
+      card = DecoratedBox(
+        decoration: BoxDecoration(
+          color: secondary,
+          // shiori: Aniyomi's own value, for its desktop look
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: card,
+      );
+    }
     final longPress = widget.onLongPress;
     if (isTv && longPress != null) {
       card = Focus(

@@ -9,10 +9,14 @@ import 'package:mangayomi/modules/more/widgets/downloaded_only_widget.dart';
 import 'package:mangayomi/modules/more/widgets/incognito_mode_widget.dart';
 import 'package:mangayomi/modules/more/widgets/list_tile_widget.dart';
 import 'package:mangayomi/providers/l10n_providers.dart';
+import 'package:mangayomi/utils/constant.dart';
 import 'package:mangayomi/utils/platform_utils.dart';
+import 'package:mangayomi/models/download.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/modules/main_view/providers/tv_mode_provider.dart';
+import 'package:mangayomi/modules/manga/download/providers/download_gate.dart';
 import 'package:mangayomi/repositories/chapter_repository.dart';
+import 'package:mangayomi/repositories/download_repository.dart';
 import 'package:mangayomi/repositories/history_repository.dart';
 import 'package:mangayomi/repositories/manga_repository.dart';
 import 'package:mangayomi/utils/item_type_filters.dart';
@@ -35,6 +39,7 @@ class MoreScreenState extends ConsumerState<MoreScreen> {
     ref.listen<String?>(routerCurrentLocationStateProvider, (_, location) {
       if (location == '/more') ref.invalidate(readingSummaryProvider);
     });
+    if (aniyomiUi) return _aniyomiLayout(context, hiddenItems);
     return Scaffold(
       body: SingleChildScrollView(
         padding: pageInsets(context),
@@ -120,6 +125,98 @@ class MoreScreenState extends ConsumerState<MoreScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// Aniyomi's More: its logo, then one flat list in three parts.
+  Widget _aniyomiLayout(BuildContext context, List<String> hiddenItems) {
+    final l10n = context.l10n;
+    final scheme = Theme.of(context).colorScheme;
+    final isEs = Localizations.localeOf(context).languageCode == 'es';
+    Widget link(
+      String route,
+      IconData icon,
+      String title, {
+      String? subtitle,
+      Object? extra,
+    }) => ListTileWidget(
+      onTap: () => context.push(route, extra: extra),
+      icon: icon,
+      title: title,
+      subtitle: subtitle,
+    );
+    return Scaffold(
+      body: ListView(
+        padding: pageInsets(context),
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 56),
+            child: Image.asset(
+              appIconAssets[2],
+              height: 64,
+              color: scheme.onSurface,
+              filterQuality: FilterQuality.medium,
+            ),
+          ),
+          const Divider(height: 1),
+          const DownloadedOnlyWidget(),
+          const IncognitoModeWidget(),
+          const Divider(height: 1),
+          if (hiddenItems.contains('/updates'))
+            link('/updates', Symbols.new_releases_rounded, l10n.updates),
+          if (hiddenItems.contains('/history'))
+            link('/history', Symbols.history_rounded, l10n.history),
+          StreamBuilder<List<Download>>(
+            stream: downloadRepository.watchPending(),
+            builder: (context, snapshot) {
+              final pending = snapshot.data?.length ?? 0;
+              return ValueListenableBuilder<bool>(
+                valueListenable: downloadsPaused,
+                builder: (context, paused, _) {
+                  String? subtitle;
+                  if (pending > 0) {
+                    final rem = isEs
+                        ? '$pending pendientes'
+                        : '$pending remaining';
+                    subtitle = paused ? '${l10n.pause} • $rem' : rem;
+                  } else if (paused) {
+                    subtitle = l10n.pause;
+                  }
+                  return link(
+                    '/downloadQueue',
+                    Symbols.download_rounded,
+                    l10n.download_queue,
+                    subtitle: subtitle,
+                  );
+                },
+              );
+            },
+          ),
+          link(
+            '/categories',
+            Symbols.label_rounded,
+            l10n.categories,
+            extra: (false, ItemType.anime.index),
+          ),
+          link('/statistics', Symbols.query_stats_rounded, l10n.statistics),
+          link('/calendarScreen', Symbols.calendar_month_rounded, l10n.calendar),
+          link(
+            '/dataAndStorage',
+            Symbols.storage_rounded,
+            l10n.data_and_storage,
+          ),
+          const Divider(height: 1),
+          link('/settings', Symbols.settings_rounded, l10n.settings),
+          if (!hiddenItems.contains('/AnimeLibrary'))
+            link(
+              '/playerOverview',
+              Symbols.video_settings_rounded,
+              l10n.player,
+            ),
+          const GlitchSettingsTile(),
+          link('/about', Symbols.info_rounded, l10n.about),
+        ],
       ),
     );
   }

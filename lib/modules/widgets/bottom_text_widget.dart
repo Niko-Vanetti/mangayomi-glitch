@@ -69,6 +69,29 @@ class BottomTextWidget extends StatelessWidget {
         textAlign: TextAlign.start,
       ),
     );
+    if (tokens.aniyomi && !isLoading && !isTorrent!) {
+      // Aniyomi's shade: the bottom third of the cover, whatever its size.
+      return Positioned.fill(
+        child: DecoratedBox(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              stops: [0.67, 1],
+              // shiori: Aniyomi's own value, for its desktop look
+              colors: [Colors.transparent, Color(0xAA000000)],
+            ),
+          ),
+          child: Align(
+            alignment: AlignmentDirectional.bottomStart,
+            child: Padding(
+              padding: const EdgeInsets.all(ShioriSpace.s4),
+              child: label,
+            ),
+          ),
+        ),
+      );
+    }
     return Positioned(
       bottom: 0,
       left: 0,

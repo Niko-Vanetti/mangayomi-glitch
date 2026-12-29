@@ -4,6 +4,7 @@ import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/modules/main_view/providers/tv_mode_provider.dart';
 import 'package:mangayomi/providers/reader_state_provider.dart';
 import 'package:mangayomi/repositories/settings_repository.dart';
+import 'package:mangayomi/utils/platform_utils.dart';
 
 /// Destinations the navigation folds into one, each switched from its own
 /// screen: the three libraries into Library, Updates and History into
@@ -92,12 +93,14 @@ String resolveNavDestination(
 
 /// Whether the navigation groups its destinations. On by default, also for a
 /// library saved before the option existed; never on a television, whose
-/// layout has its own home.
+/// layout has its own home, nor on the desktop, whose rail lists them all as
+/// Aniyomi's does.
 class NavGroupingState extends Notifier<bool> {
   @override
-  bool build() => DuoGlitch.current || (settingsRepository.current.groupNavDestinations ?? true); // GLITCH
+  bool build() => !aniyomiUi && (DuoGlitch.current || (settingsRepository.current.groupNavDestinations ?? true)); // GLITCH
 
   void set(bool value) {
+    if (aniyomiUi) return;
     state = DuoGlitch.current || value; // GLITCH
     settingsRepository.update((s) => s.groupNavDestinations = value);
   }

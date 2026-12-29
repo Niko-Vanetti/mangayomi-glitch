@@ -32,6 +32,7 @@ import 'package:mangayomi/services/search.dart';
 import 'package:mangayomi/services/supports_latest.dart';
 import 'package:mangayomi/utils/extensions/build_context_extensions.dart';
 import 'package:mangayomi/modules/library/widgets/search_text_form_field.dart';
+import 'package:mangayomi/modules/manga/home/widget/aniyomi_browse_cards.dart';
 import 'package:mangayomi/modules/manga/home/widget/manga_home_image_card.dart';
 import 'package:mangayomi/modules/manga/home/widget/mangas_card_selector.dart';
 import 'package:mangayomi/modules/manga/home/widget/saved_searches_sheet.dart';
@@ -95,7 +96,12 @@ class _MangaHomeScreenState extends ConsumerState<MangaHomeScreen> with _BrowseM
   List<TypeMangaSelector> _types(BuildContext context) {
     final l10n = l10nLocalizations(context)!;
     return [
-      TypeMangaSelector(Symbols.local_fire_department_rounded, l10n.popular),
+      TypeMangaSelector(
+        aniyomiUi
+            ? Symbols.favorite_rounded
+            : Symbols.local_fire_department_rounded,
+        l10n.popular,
+      ),
       TypeMangaSelector(Symbols.new_releases_rounded, l10n.latest),
       TypeMangaSelector(Symbols.filter_list_rounded, l10n.filter),
     ];
@@ -536,6 +542,9 @@ class _MangaHomeScreenState extends ConsumerState<MangaHomeScreen> with _BrowseM
                 width: context.width(1),
                 height: 45,
                 child: SuperListView.builder(
+                  padding: aniyomiUi
+                      ? const EdgeInsets.symmetric(horizontal: 8)
+                      : null,
                   scrollDirection: Axis.horizontal,
                   shrinkWrap: true,
                   itemCount: 3,
@@ -615,11 +624,13 @@ class _MangaHomeScreenState extends ConsumerState<MangaHomeScreen> with _BrowseM
                   },
                 ),
               ),
-              Container(
-                color: context.shiori.color.accentInk,
-                height: 0.3,
-                width: context.width(1),
-              ),
+              aniyomiUi
+                  ? const Divider(height: 1)
+                  : Container(
+                      color: context.shiori.color.accentInk,
+                      height: 0.3,
+                      width: context.width(1),
+                    ),
             ],
           ),
         ),
@@ -731,6 +742,16 @@ class _MangaHomeScreenState extends ConsumerState<MangaHomeScreen> with _BrowseM
                                         if (index == _length) {
                                           return buildProgressIndicator();
                                         }
+                                        if (aniyomiUi) {
+                                          return AniyomiBrowseListTile(
+                                            itemType: source.itemType,
+                                            manga: _mangaList[index],
+                                            source: source,
+                                            libraryManga:
+                                                _libraryIndex[_mangaList[index]
+                                                    .name],
+                                          );
+                                        }
                                         return MangaHomeImageCardListTile(
                                           itemType: source.itemType,
                                           manga: _mangaList[index],
@@ -753,12 +774,28 @@ class _MangaHomeScreenState extends ConsumerState<MangaHomeScreen> with _BrowseM
                                           gridSize: gridSize,
                                           controller: _scrollController,
                                           itemCount: _length + 1,
-                                          childAspectRatio: isComfortableGrid
-                                              ? 0.642
-                                              : 0.69,
+                                          childAspectRatio: aniyomiUi
+                                              ? (isComfortableGrid
+                                                    ? 0.58
+                                                    : 2 / 3)
+                                              : (isComfortableGrid
+                                                    ? 0.642
+                                                    : 0.69),
                                           itemBuilder: (context, index) {
                                             if (index == _length) {
                                               return buildProgressIndicator();
+                                            }
+                                            if (aniyomiUi) {
+                                              return AniyomiBrowseGridCard(
+                                                itemType: source.itemType,
+                                                manga: _mangaList[index],
+                                                source: source,
+                                                isComfortableGrid:
+                                                    isComfortableGrid,
+                                                libraryManga:
+                                                    _libraryIndex[_mangaList[index]
+                                                        .name],
+                                              );
                                             }
                                             return MangaHomeImageCard(
                                               autofocus:

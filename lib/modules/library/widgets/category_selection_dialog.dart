@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mangayomi/repositories/category_repository.dart';
 import 'package:mangayomi/repositories/manga_repository.dart';
+import 'package:mangayomi/models/category.dart';
 import 'package:mangayomi/models/manga.dart';
+import 'package:mangayomi/utils/platform_utils.dart';
 import 'package:mangayomi/modules/library/providers/library_state_provider.dart';
 import 'package:mangayomi/modules/library/widgets/list_tile_manga_category.dart';
 import 'package:mangayomi/modules/manga/detail/providers/state_providers.dart';
@@ -24,6 +26,16 @@ void showCategorySelectionDialog({
     (singleManga != null) ^ (bulkMangas != null),
     "Provide either singleManga or bulkMangas, not both.",
   );
+  if (aniyomiUi) {
+    _showAniyomiChangeCategoryDialog(
+      context: context,
+      ref: ref,
+      itemType: itemType,
+      singleManga: singleManga,
+      bulkMangas: bulkMangas,
+    );
+    return;
+  }
   final l10n = l10nLocalizations(context)!;
   final bool isBulk = bulkMangas != null;
   final bool isFavorite = !isBulk && (singleManga!.favorite ?? false);
@@ -152,6 +164,247 @@ void showCategorySelectionDialog({
               }
               if (context.mounted) Navigator.pop(context);
             },
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _CategoryCheckboxItem {
+  _CategoryCheckboxItem({
+    required this.category,
+    required this.isTriState,
+    required this.value,
+  });
+
+  final Category category;
+
+  /// True when bulk selection had a mix of entries with/without this category.
+  final bool isTriState;
+
+  /// `true` = include, `false` = remove/unchecked, `null` = mixed (unchanged).
+  bool? value;
+
+  void toggle() {
+    if (!isTriState) {
+      value = !(value ?? false);
+      return;
+    }
+    // Aniyomi CheckboxState.TriState cycle: Exclude (indeterminate) -> Include
+    // (checked) -> None (unchecked) -> Exclude (indeterminate).
+    value = switch (value) {
+      null => true,
+      true => false,
+      false => null,
+    };
+  }
+}
+
+void _showAniyomiChangeCategoryDialog({
+  required BuildContext context,
+  required WidgetRef ref,
+  required ItemType itemType,
+  Manga? singleManga,
+  List<Manga>? bulkMangas,
+}) {
+  final l10n = l10nLocalizations(context)!;
+  final bool isBulk = bulkMangas != null;
+  final bool isFavorite = !isBulk && (singleManga!.favorite ?? false);
+
+  var categories = categoryRepository.getByItemType(itemType)
+    ..sort((a, b) => (a.pos ?? 0).compareTo(b.pos ?? 0));
+  if (isFavorite || isBulk) {
+    categories = categories.where((e) => !(e.hide ?? false)).toList();
+  }
+
+  void openEditCategories(BuildContext dialogContext) {
+    Navigator.pop(dialogContext);
+    if (isBulk) {
+      ref.read(mangasListStateProvider.notifier).clear();
+      ref.read(isLongPressedStateProvider.notifier).update(false);
+    }
+    context.push(
+      '/categories',
+      extra: (
+        true,
+        itemType == ItemType.manga
+            ? 0
+            : itemType == ItemType.anime
+            ? 1
+            : 2,
+      ),
+    );
+  }
+
+  if (categories.isEmpty) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.set_categories),
+        content: Text(l10n.library_no_category_exist),
+        actions: [
+          TextButton(
+            onPressed: () => openEditCategories(dialogContext),
+            child: Text(l10n.edit_categories),
+          ),
+        ],
+      ),
+    );
+    return;
+  }
+
+  final items = <_CategoryCheckboxItem>[];
+  if (isBulk) {
+    for (final cat in categories) {
+      final id = cat.id;
+      var matchCount = 0;
+      for (final manga in bulkMangas) {
+        if (id != null && (manga.categories?.contains(id) ?? false)) {
+          matchCount++;
+        }
+      }
+      if (matchCount == bulkMangas.length && bulkMangas.isNotEmpty) {
+        items.add(
+          _CategoryCheckboxItem(category: cat, isTriState: false, value: true),
+        );
+      } else if (matchCount == 0) {
+        items.add(
+          _CategoryCheckboxItem(category: cat, isTriState: false, value: false),
+        );
+      } else {
+        items.add(
+          _CategoryCheckboxItem(category: cat, isTriState: true, value: null),
+        );
+      }
+    }
+  } else {
+    final existingIds = singleManga!.categories ?? const <int>[];
+    for (final cat in categories) {
+      items.add(
+        _CategoryCheckboxItem(
+          category: cat,
+          isTriState: false,
+          value: cat.id != null && existingIds.contains(cat.id),
+        ),
+      );
+    }
+  }
+
+  showDialog<void>(
+    context: context,
+    builder: (dialogContext) => StatefulBuilder(
+      builder: (dialogContext, setState) => AlertDialog(
+        title: Text(l10n.set_categories),
+        content: ConstrainedBox(
+          constraints: BoxConstraints(
+            minWidth: 280,
+            maxWidth: 400,
+            maxHeight: context.height(0.55),
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final item in items)
+                  InkWell(
+                    onTap: () => setState(item.toggle),
+                    // shiori: Aniyomi's own value, for its desktop look
+                    borderRadius: BorderRadius.circular(4),
+                    child: Row(
+                      children: [
+                        Checkbox(
+                          tristate: item.isTriState,
+                          value: item.value,
+                          onChanged: (_) => setState(item.toggle),
+                        ),
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            child: Text(
+                              item.category.name ?? '',
+                              style: Theme.of(dialogContext)
+                                  .textTheme
+                                  .bodyLarge
+                                  ?.copyWith(
+                                    color: Theme.of(
+                                      dialogContext,
+                                    ).colorScheme.onSurface,
+                                  ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        actionsAlignment: MainAxisAlignment.spaceBetween,
+        actions: [
+          TextButton(
+            onPressed: () => openEditCategories(dialogContext),
+            child: Text(l10n.edit),
+          ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: Text(l10n.cancel),
+              ),
+              TextButton(
+                onPressed: () {
+                  final addIds = <int>[
+                    for (final item in items)
+                      if (item.value == true && item.category.id != null)
+                        item.category.id!,
+                  ];
+                  final removeIds = <int>{
+                    for (final item in items)
+                      if (item.value == false && item.category.id != null)
+                        item.category.id!,
+                  };
+                  if (isBulk) {
+                    final now = DateTime.now().millisecondsSinceEpoch;
+                    for (final manga in bulkMangas) {
+                      final next = List<int>.from(
+                        manga.categories ?? const <int>[],
+                      );
+                      next.removeWhere(removeIds.contains);
+                      for (final id in addIds) {
+                        if (!next.contains(id)) next.add(id);
+                      }
+                      manga
+                        ..categories = next
+                        ..updatedAt = now;
+                    }
+                    mangaRepository.putAll(bulkMangas);
+                    ref.read(mangasListStateProvider.notifier).clear();
+                    ref.read(isLongPressedStateProvider.notifier).update(false);
+                  } else {
+                    if (!isFavorite) {
+                      singleManga!.favorite = true;
+                      singleManga.dateAdded =
+                          DateTime.now().millisecondsSinceEpoch;
+                    }
+                    final visibleIds = {
+                      for (final c in categories)
+                        if (c.id != null) c.id!,
+                    };
+                    final preservedHidden = (singleManga.categories ?? const [])
+                        .where((id) => !visibleIds.contains(id))
+                        .toList();
+                    singleManga.categories = [...preservedHidden, ...addIds];
+                    mangaRepository.save(singleManga);
+                  }
+                  if (dialogContext.mounted) Navigator.pop(dialogContext);
+                },
+                child: Text(l10n.ok),
+              ),
+            ],
           ),
         ],
       ),

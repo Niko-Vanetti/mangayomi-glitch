@@ -4,6 +4,7 @@ import 'package:cupertino_ui/cupertino_ui.dart'
 import 'package:material_ui/material_ui.dart';
 
 import 'alphas.dart';
+import 'aniyomi_schemes.dart';
 import 'components/tab_indicator.dart';
 import 'page_transitions.dart';
 import 'tokens.dart';
@@ -42,6 +43,10 @@ const _subThemes = FlexSubThemesData(
 /// Either way the theme carries [ShioriTokens], so `context.shiori` always
 /// works. The font is set to [fontFamily] if provided, otherwise
 /// [shioriFontFamily].
+///
+/// With [aniyomi] the interface takes Aniyomi's type, tabs and floating
+/// button; with [aniyomiScheme] also its colours, surfaces included, in place
+/// of [colors].
 ThemeData buildShioriTheme({
   required Brightness brightness,
   required FlexSchemeColor colors,
@@ -50,10 +55,53 @@ ThemeData buildShioriTheme({
   required ShioriDensity density,
   bool pureBlack = false,
   String? fontFamily,
+  bool aniyomi = false,
+  AniyomiScheme? aniyomiScheme,
 }) {
-  final resolvedFontFamily = fontFamily ?? shioriFontFamily;
+  final resolvedFontFamily =
+      fontFamily ?? (aniyomi ? aniyomiFontFamily : shioriFontFamily);
   final light = brightness == Brightness.light;
   final pure = !light && pureBlack;
+
+  if (aniyomi && aniyomiScheme != null) {
+    var scheme = aniyomiScheme.of(brightness);
+    // Aniyomi's own pure black: the bar behind the navigation stays a step
+    // off it, as content scrolls under it.
+    if (pure) {
+      // shiori: Aniyomi's own value, for its desktop look
+      const raised = Color(0xFF0C0C0C);
+      scheme = scheme.copyWith(
+        // shiori: Aniyomi's own value, for its desktop look
+        surface: const Color(0xFF000000),
+        // shiori: Aniyomi's own value, for its desktop look
+        onSurface: const Color(0xFFFFFFFF),
+        surfaceContainerLowest: raised,
+        surfaceContainerLow: raised,
+        surfaceContainer: raised,
+        // shiori: Aniyomi's own value, for its desktop look
+        surfaceContainerHigh: const Color(0xFF131313),
+        // shiori: Aniyomi's own value, for its desktop look
+        surfaceContainerHighest: const Color(0xFF1B1B1B),
+      );
+    }
+    final build = light ? FlexThemeData.light : FlexThemeData.dark;
+    return _withTokens(
+      build(
+        colorScheme: scheme,
+        blendLevel: 0,
+        scaffoldBackground: scheme.surface,
+        appBarOpacity: 0.00,
+        subThemesData: _subThemes,
+        useMaterial3ErrorColors: true,
+        visualDensity: FlexColorScheme.comfortablePlatformDensity,
+        useMaterial3: true,
+        fontFamily: resolvedFontFamily,
+      ),
+      density,
+      resolvedFontFamily,
+      aniyomi: true,
+    );
+  }
 
   if (tintSurfaces) {
     final theme = light
@@ -84,7 +132,7 @@ ThemeData buildShioriTheme({
             useMaterial3: true,
             fontFamily: resolvedFontFamily,
           );
-    return _withTokens(theme, density, resolvedFontFamily);
+    return _withTokens(theme, density, resolvedFontFamily, aniyomi: aniyomi);
   }
 
   final neutrals = ShioriNeutrals.of(brightness, pureBlack: pure);
@@ -127,20 +175,24 @@ ThemeData buildShioriTheme({
           useMaterial3: true,
           fontFamily: resolvedFontFamily,
         );
-  return _withTokens(theme, density, resolvedFontFamily);
+  return _withTokens(theme, density, resolvedFontFamily, aniyomi: aniyomi);
 }
 
 ThemeData _withTokens(
   ThemeData theme,
   ShioriDensity density,
-  String fontFamily,
-) {
+  String fontFamily, {
+  bool aniyomi = false,
+}) {
   final colors = ShioriColors.fromScheme(
     theme.colorScheme,
     ground: theme.scaffoldBackgroundColor,
+    aniyomi: aniyomi,
   );
-  final text = ShioriType.scaled(density.typeScale, fontFamily: fontFamily);
-  return theme.copyWith(
+  final text = aniyomi
+      ? ShioriType.aniyomi(fontFamily: fontFamily)
+      : ShioriType.scaled(density.typeScale, fontFamily: fontFamily);
+  final themed = theme.copyWith(
     textTheme: _materialTextTheme(theme.textTheme, text),
     // App bars title a screen in the section size: the screen's own large
     // title, where it has one, is set in the content.
@@ -218,8 +270,78 @@ ThemeData _withTokens(
     ),
     extensions: [
       ...theme.extensions.values,
-      ShioriTokens(color: colors, density: density, fontFamily: fontFamily),
+      ShioriTokens(
+        color: colors,
+        density: density,
+        fontFamily: fontFamily,
+        aniyomi: aniyomi,
+      ),
     ],
+  );
+  return aniyomi ? _aniyomiParts(themed, text) : themed;
+}
+
+/// The parts Aniyomi shapes differently from Shiori: underlined tabs over a
+/// rule, Material 3's floating button, and a toned navigation rail.
+ThemeData _aniyomiParts(ThemeData theme, ShioriType text) {
+  final scheme = theme.colorScheme;
+  final label = text.row.copyWith(
+    fontWeight: FontWeight.w500,
+    letterSpacing: 0.1,
+  );
+  return theme.copyWith(
+    appBarTheme: theme.appBarTheme.copyWith(
+      titleTextStyle: text.screenTitle.copyWith(color: scheme.onSurface),
+    ),
+    listTileTheme: theme.listTileTheme.copyWith(
+      titleTextStyle: text.row.copyWith(color: scheme.onSurface),
+    ),
+    tabBarTheme: TabBarThemeData(
+      labelColor: scheme.primary,
+      unselectedLabelColor: scheme.onSurface,
+      labelStyle: label,
+      unselectedLabelStyle: label,
+      indicatorSize: TabBarIndicatorSize.label,
+      dividerColor: scheme.outlineVariant,
+      dividerHeight: 1,
+      indicator: UnderlineTabIndicator(
+        borderSide: BorderSide(color: scheme.primary, width: 3),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(3)),
+      ),
+    ),
+    floatingActionButtonTheme: FloatingActionButtonThemeData(
+      backgroundColor: scheme.primaryContainer,
+      foregroundColor: scheme.onPrimaryContainer,
+      extendedTextStyle: label,
+      // shiori: Aniyomi's own value, for its desktop look
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    ),
+    navigationRailTheme: NavigationRailThemeData(
+      backgroundColor: scheme.surfaceContainer,
+      indicatorColor: scheme.secondaryContainer,
+      indicatorShape: const StadiumBorder(),
+      groupAlignment: 0,
+      minWidth: 80,
+      labelType: NavigationRailLabelType.all,
+      selectedIconTheme: IconThemeData(
+        size: 24,
+        color: scheme.onSecondaryContainer,
+      ),
+      unselectedIconTheme: IconThemeData(
+        size: 24,
+        color: scheme.onSurfaceVariant,
+      ),
+      selectedLabelTextStyle: text.meta.copyWith(
+        color: scheme.onSurface,
+        fontWeight: FontWeight.w700,
+        letterSpacing: 0,
+      ),
+      unselectedLabelTextStyle: text.meta.copyWith(
+        color: scheme.onSurfaceVariant,
+        fontWeight: FontWeight.w500,
+        letterSpacing: 0,
+      ),
+    ),
   );
 }
 

@@ -147,6 +147,7 @@ void main(List<String> args) async {
       // Detect Android TV / leanback so the UI can branch on form factor.
       // No-op on other platforms. See #729.
       await initIsTv();
+      aniyomiUi = isDesktop;
       await DuoGlitch.load(); // GLITCH
       unawaited(AlwaysShowBarsGlitch.load()); // GLITCH
       await ChromeOptionGlitch.load(); // GLITCH

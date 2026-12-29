@@ -57,6 +57,9 @@ class NavDestinationBuilders {
 
     final l10n = context.l10n;
     final showTooltip = ref.read(showNavDoubleTapTooltipStateProvider);
+    final mangaIcon = aniyomiUi
+        ? Symbols.collections_bookmark_rounded
+        : Symbols.book_rounded;
     final destinations = List<NavigationRailDestination?>.filled(
       dest.length,
       null,
@@ -102,12 +105,12 @@ class NavDestinationBuilders {
         selectedIcon: navTooltipIcon(
           showTooltip,
           l10n.double_tap_search_hint(l10n.manga),
-          const Icon(Symbols.book_rounded, fill: 1),
+          Icon(mangaIcon, fill: 1),
         ),
         icon: navTooltipIcon(
           showTooltip,
           l10n.double_tap_search_hint(l10n.manga),
-          const Icon(Symbols.book_rounded),
+          Icon(mangaIcon),
         ),
         label: Padding(
           padding: const EdgeInsets.only(top: ShioriSpace.s4),
@@ -123,7 +126,7 @@ class NavDestinationBuilders {
         selectedIcon: navTooltipIcon(
           showTooltip,
           l10n.double_tap_search_hint(l10n.anime),
-          const Icon(Symbols.video_library_rounded),
+          Icon(Symbols.video_library_rounded, fill: aniyomiUi ? 1 : null),
         ),
         icon: navTooltipIcon(
           showTooltip,

@@ -5,10 +5,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/models/chapter.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/modules/manga/detail/providers/state_providers.dart';
+import 'package:mangayomi/modules/manga/detail/widgets/detail_explore_sheet.dart';
 import 'package:mangayomi/modules/manga/detail/widgets/download_quick_menu.dart';
 import 'package:mangayomi/modules/more/categories/providers/isar_providers.dart';
 import 'package:mangayomi/modules/widgets/tv_menu.dart';
 import 'package:mangayomi/providers/l10n_providers.dart';
+import 'package:mangayomi/utils/extensions/build_context_extensions.dart';
 import 'package:mangayomi/utils/platform_utils.dart';
 
 /// The detail page's app bar: the normal title/actions bar, or - while a
@@ -65,6 +67,19 @@ class DetailAppBar extends ConsumerWidget implements PreferredSizeWidget {
     final isNotFiltering = ref.watch(
       chapterFilterResultStateProvider(manga: manga),
     );
+
+    if (aniyomiUi) {
+      return _buildAniyomiToolbar(
+        context,
+        ref,
+        l10n: l10n,
+        translationLabel: translationLabel,
+        isLongPressed: isLongPressed,
+        chapterList: chapterList,
+        checkCategoryList: checkCategoryList,
+        isNotFiltering: isNotFiltering,
+      );
+    }
 
     return isLongPressed
         ? Container(
@@ -273,5 +288,171 @@ class DetailAppBar extends ConsumerWidget implements PreferredSizeWidget {
                 ),
             ],
           );
+  }
+
+  /// Aniyomi's EntryToolbar: solid bar on tablet, exact action & overflow order.
+  Widget _buildAniyomiToolbar(
+    BuildContext context,
+    WidgetRef ref, {
+    required dynamic l10n,
+    required String translationLabel,
+    required bool isLongPressed,
+    required List<Chapter> chapterList,
+    required bool checkCategoryList,
+    required bool isNotFiltering,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    if (isLongPressed) {
+      return AppBar(
+        backgroundColor: scheme.surfaceContainer,
+        title: Text('${chapterList.length}'),
+        leading: IconButton(
+          tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+          onPressed: () {
+            ref.read(chaptersListStateProvider.notifier).clear();
+            ref.read(isLongPressedStateProvider.notifier).update(false);
+          },
+          icon: const Icon(Symbols.close_rounded),
+        ),
+        actions: [
+          IconButton(
+            tooltip: MaterialLocalizations.of(context).selectAllButtonLabel,
+            onPressed: () {
+              for (var chapter in chapters) {
+                ref
+                    .read(chaptersListStateProvider.notifier)
+                    .selectAll(chapter);
+              }
+            },
+            icon: const Icon(Symbols.select_all_rounded),
+          ),
+          IconButton(
+            tooltip: context.l10n.select_between,
+            onPressed: () {
+              final start = chapters.indexWhere(
+                (chapter) => chapterList.contains(chapter),
+              );
+              final end = chapters.lastIndexWhere(
+                (chapter) => chapterList.contains(chapter),
+              );
+              if (start < 0 || end <= start) return;
+              for (var i = start + 1; i < end; i++) {
+                final chapter = chapters[i];
+                if (!chapterList.contains(chapter)) {
+                  ref
+                      .read(chaptersListStateProvider.notifier)
+                      .selectAll(chapter);
+                }
+              }
+            },
+            icon: const Icon(Symbols.expand_rounded),
+          ),
+          IconButton(
+            tooltip: context.l10n.invert_selection,
+            onPressed: () {
+              if (chapters.length == chapterList.length) {
+                for (var chapter in chapters) {
+                  ref
+                      .read(chaptersListStateProvider.notifier)
+                      .selectSome(chapter);
+                }
+                ref.read(isLongPressedStateProvider.notifier).update(false);
+              } else {
+                for (var chapter in chapters) {
+                  ref
+                      .read(chaptersListStateProvider.notifier)
+                      .selectSome(chapter);
+                }
+              }
+            },
+            icon: const Icon(Symbols.flip_to_back_rounded),
+          ),
+        ],
+      );
+    }
+
+    final isTablet = context.isTablet;
+    final showTitle =
+        isTablet || ref.watch(offsetProvider.select((val) => val > 200));
+    final showBg =
+        isTablet || ref.watch(offsetProvider.select((val) => val > 0.0));
+
+    return AppBar(
+      backgroundColor: showBg ? scheme.surfaceContainer : Colors.transparent,
+      title: showTitle
+          ? Text(
+              manga.name!,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            )
+          : null,
+      actions: [
+        if (!isLocalArchive && !isTv)
+          DownloadQuickMenu(
+            itemType: itemType,
+            manga: manga,
+            onDownload: onDownload,
+          ),
+        IconButton(
+          tooltip: context.l10n.filter,
+          onPressed: onShowFilterMenu,
+          icon: Icon(
+            Symbols.filter_list_rounded,
+            color: isNotFiltering ? null : scheme.primary,
+          ),
+        ),
+        ShioriMenuButton(
+          tooltip: MaterialLocalizations.of(context).moreButtonTooltip,
+          items: [
+            if (!isLocalArchive)
+              ShioriMenuItem(
+                label: l10n.refresh,
+                onSelected: () => onOverflowAction(0),
+              ),
+            if (manga.favorite! && checkCategoryList)
+              ShioriMenuItem(
+                label: l10n.set_categories,
+                onSelected: () => onOverflowAction(1),
+              ),
+            ShioriMenuItem(
+              label: l10n.migrate,
+              onSelected: () => onOverflowAction(3),
+            ),
+            if (!isLocalArchive)
+              ShioriMenuItem(
+                label: l10n.share,
+                onSelected: () => onOverflowAction(2),
+              ),
+            if (!isLocalArchive)
+              ShioriMenuItem(
+                label: l10n.extension_settings,
+                onSelected: () => onOverflowAction(4),
+              ),
+            null,
+            ShioriMenuItem(
+              label: l10n.group_explore,
+              onSelected: () => showShioriSheet<void>(
+                context,
+                title: l10n.group_explore,
+                builder: (_) => DetailExplorePlaces(manga: manga),
+              ),
+            ),
+            ShioriMenuItem(
+              label: l10n.mass_migration_title,
+              onSelected: () => onOverflowAction(6),
+            ),
+            ShioriMenuItem(
+              label: l10n.export_metadata,
+              onSelected: () => onOverflowAction(5),
+            ),
+            if (itemType != ItemType.anime)
+              ShioriMenuItem(
+                label: translationLabel,
+                onSelected: () => showTranslationSettingsGlitch(context, manga),
+              ),
+          ],
+        ),
+      ],
+    );
   }
 }

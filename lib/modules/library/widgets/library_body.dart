@@ -16,8 +16,10 @@ import 'package:mangayomi/modules/library/widgets/library_listview_widget.dart';
 import 'package:mangayomi/modules/library/widgets/library_entry_utils.dart';
 import 'package:mangayomi/modules/widgets/cover_grid_skeleton.dart';
 import 'package:mangayomi/modules/widgets/error_state.dart';
+import 'package:mangayomi/modules/library/widgets/aniyomi_search_toolbar.dart';
 import 'package:mangayomi/modules/library/widgets/library_update_runner.dart';
 import 'package:mangayomi/providers/l10n_providers.dart';
+import 'package:mangayomi/utils/platform_utils.dart';
 import 'package:shiori/shiori.dart';
 
 /// Displays the library body content for a given category (or uncategorized).
@@ -127,6 +129,30 @@ class LibraryBody extends ConsumerWidget {
           // library; say which it is.
           final narrowed = searchQuery.isNotEmpty || data.isNotEmpty;
           if (libraryEmptyPendingGlitch(ref) case final pending?) return pending; // GLITCH
+          if (aniyomiUi) {
+            final emptyScreen = AniyomiEmptyScreen(
+              message: narrowed ? l10n.no_result : l10n.empty_library,
+              actionLabel: narrowed ? null : l10n.browse,
+              onAction: narrowed
+                  ? null
+                  : () {
+                      ref
+                          .read(browseInitialTabProvider.notifier)
+                          .request(BrowseTab(itemType, BrowseTabKind.sources));
+                      context.go('/browse');
+                    },
+            );
+            if (searchQuery.isEmpty) return emptyScreen;
+            return Column(
+              children: [
+                _AniyomiGlobalSearchButton(
+                  query: searchQuery,
+                  itemType: itemType,
+                ),
+                Expanded(child: emptyScreen),
+              ],
+            );
+          }
           return ShioriEmptyState(
             icon: narrowed
                 ? Symbols.search_off_rounded
@@ -156,7 +182,7 @@ class LibraryBody extends ConsumerWidget {
                     )
                   : entries.reversed.toList()
             : entries;
-        return RefreshIndicator(
+        final content = RefreshIndicator(
           onRefresh: () async {
             await updateLibrary(
               ref: ref,
@@ -189,6 +215,18 @@ class LibraryBody extends ConsumerWidget {
                   settings: settings,
                 ),
         );
+        if (aniyomiUi && searchQuery.isNotEmpty) {
+          return Column(
+            children: [
+              _AniyomiGlobalSearchButton(
+                query: searchQuery,
+                itemType: itemType,
+              ),
+              Expanded(child: content),
+            ],
+          );
+        }
+        return content;
       },
       error: (error, _) => ErrorState(detail: error.toString()),
       loading: () => displayType == DisplayType.list
@@ -279,11 +317,49 @@ class CategoryBadge extends ConsumerWidget {
         // The gap lives here so a tab with no badge keeps no trailing space.
         return Padding(
           padding: const EdgeInsetsDirectional.only(start: ShioriSpace.s4),
-          child: EntryBadgeChip(label: filtered.length.toString()),
+          child: CountPill(filtered.length),
         );
       },
       error: (error, _) => const SizedBox.shrink(),
       loading: () => const SizedBox.shrink(),
+    );
+  }
+}
+
+String _searchGloballyLabel(BuildContext context, String query) {
+  final isEs = Localizations.localeOf(context).languageCode == 'es';
+  return isEs
+      ? 'Buscar por «$query» en todas las fuentes'
+      : 'Search for "$query" globally';
+}
+
+/// Aniyomi's `GlobalSearchItem.kt`: centred text button above library search
+/// results that forwards the query to global search.
+class _AniyomiGlobalSearchButton extends StatelessWidget {
+  const _AniyomiGlobalSearchButton({
+    required this.query,
+    required this.itemType,
+  });
+
+  final String query;
+  final ItemType itemType;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+      child: SizedBox(
+        width: double.infinity,
+        child: TextButton(
+          onPressed: () {
+            context.push('/globalSearch', extra: (query, itemType));
+          },
+          child: Text(
+            _searchGloballyLabel(context, query),
+            textAlign: TextAlign.center,
+          ),
+        ),
+      ),
     );
   }
 }

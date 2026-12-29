@@ -12,6 +12,7 @@ import 'package:mangayomi/modules/library/providers/isar_providers.dart';
 import 'package:mangayomi/modules/library/providers/library_state_provider.dart';
 import 'package:mangayomi/modules/library/widgets/library_dialogs.dart';
 import 'package:mangayomi/modules/library/widgets/library_settings_sheet.dart';
+import 'package:mangayomi/modules/library/widgets/aniyomi_search_toolbar.dart';
 import 'package:mangayomi/modules/library/widgets/search_text_form_field.dart';
 import 'package:mangayomi/modules/manga/detail/providers/state_providers.dart';
 import 'package:mangayomi/modules/widgets/error_text.dart';
@@ -152,35 +153,114 @@ class LibraryAppBar extends ConsumerWidget implements PreferredSizeWidget {
       );
     }
 
+    final titleWidget = Row(
+      spacing: ShioriSpace.s8,
+      children: [
+        Flexible(
+          child: ValueListenableBuilder<bool>(
+            valueListenable:
+                headerCollapsed ?? const AlwaysStoppedAnimation(false),
+            builder: (context, collapsed, _) => CollapsingTitle(
+              isGroupedNavRoute(ref, libraryRouteFor(itemType)) && !collapsed
+                  ? navGroupTitle(context, libraryRouteFor(itemType))
+                  : itemType.localized(l10n),
+              style: context.shiori.text.screenTitle.copyWith(
+                color: context.shiori.color.fg,
+              ),
+            ),
+          ),
+        ),
+        if (showNumbersOfItems) CountPill(numberOfItems),
+      ],
+    );
+
+    if (aniyomiUi) {
+      return AniyomiSearchToolbar(
+        isSearch: isSearch,
+        controller: textEditingController,
+        title: titleWidget,
+        onSearchOpen: () {
+          textEditingController.clear();
+          onSearchToggle();
+        },
+        onSearchClose: () {
+          textEditingController.clear();
+          onSearchToggle();
+        },
+        onChanged: (_) => onSearchClear(),
+        onClear: onSearchClear,
+        onSearch: (_) => onSearchClear(),
+        actions: [
+          if (ref.watch(libraryUpdateProvider.select((s) => s.running)))
+            IconButton(
+              tooltip: l10n.cancel,
+              onPressed: () =>
+                  ref.read(libraryUpdateProvider.notifier).requestCancel(),
+              icon: const Icon(Symbols.stop_circle_rounded),
+            ),
+          IconButton(
+            onPressed: () {
+              showLibrarySettingsSheet(
+                context: context,
+                vsync: vsync,
+                settings: settings,
+                itemType: itemType,
+                entries: libraryEntries,
+              );
+            },
+            tooltip: l10n.filter,
+            icon: Icon(
+              Symbols.filter_list_rounded,
+              color: isNotFiltering
+                  ? null
+                  : Theme.of(context).colorScheme.primary,
+            ),
+          ),
+          ShioriMenuButton(
+            tooltip: MaterialLocalizations.of(context).moreButtonTooltip,
+            items: [
+              if (isSearch)
+                ShioriMenuItem(
+                  label: l10n.ignore_filters.replaceAll('\n', ' '),
+                  icon: Symbols.filter_list_off_rounded,
+                  checked: ignoreFiltersOnSearch,
+                  onSelected: () =>
+                      onIgnoreFiltersChanged(!ignoreFiltersOnSearch),
+                ),
+              if (isSearch) null,
+              ShioriMenuItem(
+                label: l10n.update_library,
+                icon: Symbols.refresh_rounded,
+                onSelected: () => _onLibraryMenu(context, ref, 0, manga),
+              ),
+              ShioriMenuItem(
+                label: l10n.open_random_entry,
+                icon: Symbols.shuffle_rounded,
+                onSelected: () => _onLibraryMenu(context, ref, 1, manga),
+              ),
+              ShioriMenuItem(
+                label: l10n.import,
+                icon: Symbols.file_open_rounded,
+                onSelected: () => _onLibraryMenu(context, ref, 2, manga),
+              ),
+              if (itemType == ItemType.anime)
+                ShioriMenuItem(
+                  label: l10n.torrent_stream,
+                  icon: Symbols.podcasts_rounded,
+                  onSelected: () => _onLibraryMenu(context, ref, 3, manga),
+                ),
+            ],
+          ),
+        ],
+      );
+    }
+
     return AppBar(
       elevation: 0,
       backgroundColor: Colors.transparent,
       // The search field has its own back button.
       automaticallyImplyLeading: !isSearch,
-      title: isSearch
-          ? null
-          : Row(
-              spacing: ShioriSpace.s8,
-              children: [
-                Flexible(
-                  child: ValueListenableBuilder<bool>(
-                    valueListenable:
-                        headerCollapsed ?? const AlwaysStoppedAnimation(false),
-                    builder: (context, collapsed, _) => CollapsingTitle(
-                      isGroupedNavRoute(ref, libraryRouteFor(itemType)) &&
-                              !collapsed
-                          ? navGroupTitle(context, libraryRouteFor(itemType))
-                          : itemType.localized(l10n),
-                      style: context.shiori.text.screenTitle.copyWith(
-                        color: context.shiori.color.fg,
-                      ),
-                    ),
-                  ),
-                ),
-                if (showNumbersOfItems)
-                  EntryBadgeChip(label: numberOfItems.toString()),
-              ],
-            ),
+      title: isSearch ? null : titleWidget,
       actions: [
         // Stop a running library update. Only shown while one is in progress.
         if (ref.watch(libraryUpdateProvider.select((s) => s.running)))

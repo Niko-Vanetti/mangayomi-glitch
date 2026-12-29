@@ -52,6 +52,75 @@ class ListTileWidget extends StatelessWidget {
         ],
       );
     }
+    if (aniyomiUi) {
+      final scheme = Theme.of(context).colorScheme;
+      return InkWell(
+        autofocus: autofocus,
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Padding(
+                padding: const EdgeInsetsDirectional.only(start: 16, end: 8),
+                child: Icon(icon, size: 24, color: scheme.primary),
+              ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Text(
+                          title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: (Theme.of(context).textTheme.titleLarge ??
+                                  // shiori: Aniyomi's own value, for its desktop look
+                                  const TextStyle(fontSize: 16))
+                              .copyWith(
+                                // shiori: Aniyomi's own value, for its desktop look
+                                fontSize: 16,
+                                fontWeight: FontWeight.w400,
+                                color: scheme.onSurface,
+                              ),
+                        ),
+                      ),
+                      if (subtitle != null && subtitle!.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: Text(
+                            subtitle!,
+                            maxLines: 10,
+                            overflow: TextOverflow.ellipsis,
+                            style: (Theme.of(context).textTheme.bodySmall ??
+                                    // shiori: Aniyomi's own value, for its desktop look
+                                    const TextStyle(fontSize: 12))
+                                .copyWith(
+                                  color: scheme.onSurface.withValues(
+                                    alpha: 0.78,
+                                  ),
+                                ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              if (trailing != null)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 16),
+                  child: trailing,
+                ),
+            ],
+          ),
+        ),
+      );
+    }
     return ListTile(
       autofocus: autofocus,
       onTap: onTap,
@@ -59,7 +128,13 @@ class ListTileWidget extends StatelessWidget {
         height: 40,
         child: Icon(icon, color: context.shiori.color.accentInk),
       ),
-      title: Text(title),
+      title: Text(
+        title,
+        style: context.shiori.aniyomi
+            // shiori: Aniyomi's own value, for its desktop look
+            ? context.shiori.text.row.copyWith(fontSize: 16, letterSpacing: 0)
+            : null,
+      ),
       subtitle: subtitle != null
           ? Text(subtitle!, style: context.shiori.caption)
           : null,

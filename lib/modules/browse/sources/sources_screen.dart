@@ -91,7 +91,7 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
 
     return Padding(
       padding: EdgeInsets.only(
-        top: ShioriSpace.s12,
+        top: aniyomiUi ? ShioriSpace.s8 : ShioriSpace.s12,
         left: tvHorizontalInset,
         right: tvHorizontalInset,
       ),
@@ -162,10 +162,7 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
                   elements: lastUsedEntries,
                   groupBy: (element) => "",
                   groupSeparatorBuilder: (String groupByValue) =>
-                      ShioriSectionHeader(
-                        title: l10n.last_used,
-                        overline: true,
-                      ),
+                      _sectionHeader(context, l10n.last_used),
                   itemBuilder: (context, Source element) {
                     return _row(element, shareNodes: false);
                   },
@@ -184,7 +181,7 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
                   elements: isPinnedEntries,
                   groupBy: (element) => "",
                   groupSeparatorBuilder: (String groupByValue) =>
-                      ShioriSectionHeader(title: l10n.pinned, overline: true),
+                      _sectionHeader(context, l10n.pinned),
                   itemBuilder: (context, Source element) {
                     return _row(element);
                   },
@@ -198,7 +195,7 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
                   groupBy: (element) =>
                       languageName(context, element.lang!.toLowerCase()),
                   groupSeparatorBuilder: (String groupByValue) =>
-                      ShioriSectionHeader(title: groupByValue, overline: true),
+                      _sectionHeader(context, groupByValue),
                   itemBuilder: (context, Source element) {
                     return _row(element);
                   },
@@ -210,8 +207,9 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
                 ], // GLITCH
                 SliverToBoxAdapter(
                   child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      ShioriSectionHeader(title: l10n.other, overline: true),
+                      _sectionHeader(context, l10n.other),
                       SourceListTile(
                         source: Source(
                           name: "local",
@@ -241,5 +239,21 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
         loading: () => const ShioriLoading(),
       ),
     );
+  }
+
+  Widget _sectionHeader(BuildContext context, String title) {
+    if (aniyomiUi) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: Text(
+          title,
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            fontWeight: FontWeight.w600,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
+      );
+    }
+    return ShioriSectionHeader(title: title, overline: true);
   }
 }

@@ -121,7 +121,7 @@ class _ExtensionScreenState extends ConsumerState<ExtensionScreen> {
       child: Padding(
         // Match the sources tab's inset so the two Browse tabs line up on TV.
         padding: EdgeInsets.only(
-          top: ShioriSpace.s12,
+          top: aniyomiUi ? ShioriSpace.s8 : ShioriSpace.s12,
           left: tvHorizontalInset,
           right: tvHorizontalInset,
         ),
@@ -225,6 +225,43 @@ class _ExtensionScreenState extends ConsumerState<ExtensionScreen> {
       groupBy: (_) => "",
       groupSeparatorBuilder: (_) => StatefulBuilder(
         builder: (context, setState) {
+          if (aniyomiUi) {
+            final scheme = Theme.of(context).colorScheme;
+            return Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Text(
+                        l10n.update_pending,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ),
+                  FilledButton(
+                    onPressed: isUpdating
+                        ? null
+                        : () => _updateAll(updateEntries, setState),
+                    child: isUpdating
+                        ? SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: scheme.onPrimary,
+                            ),
+                          )
+                        : Text(l10n.update_all),
+                  ),
+                ],
+              ),
+            );
+          }
           // The group's label as the other groups', with Update all as its
           // action, as Download all heads a day of updates: a full button
           // stood taller than the label and pushed into the row above.
@@ -256,15 +293,26 @@ class _ExtensionScreenState extends ConsumerState<ExtensionScreen> {
     return CustomSliverGroupedListView<Source, String>(
       elements: installedEntries,
       groupBy: (_) => "",
-      groupSeparatorBuilder: (_) => Padding(
-        padding: const EdgeInsets.fromLTRB(
-          ShioriSpace.s16,
-          ShioriSpace.s16,
-          ShioriSpace.s16,
-          ShioriSpace.s4,
-        ),
-        child: ShioriGroupLabel(l10n.installed),
-      ),
+      groupSeparatorBuilder: (_) => aniyomiUi
+          ? Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Text(
+                l10n.installed,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            )
+          : Padding(
+              padding: const EdgeInsets.fromLTRB(
+                ShioriSpace.s16,
+                ShioriSpace.s16,
+                ShioriSpace.s16,
+                ShioriSpace.s4,
+              ),
+              child: ShioriGroupLabel(l10n.installed),
+            ),
       itemBuilder: (context, Source element) =>
           ExtensionListTileWidget(key: ValueKey(element.id), source: element),
       groupComparator: (group1, group2) => group1.compareTo(group2),
@@ -279,15 +327,26 @@ class _ExtensionScreenState extends ConsumerState<ExtensionScreen> {
       elements: notInstalledEntries,
       groupBy: (element) =>
           languageName(context, element.lang?.toLowerCase() ?? ''),
-      groupSeparatorBuilder: (String groupByValue) => Padding(
-        padding: const EdgeInsets.fromLTRB(
-          ShioriSpace.s16,
-          ShioriSpace.s16,
-          ShioriSpace.s16,
-          ShioriSpace.s4,
-        ),
-        child: ShioriGroupLabel(groupByValue),
-      ),
+      groupSeparatorBuilder: (String groupByValue) => aniyomiUi
+          ? Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Text(
+                groupByValue,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            )
+          : Padding(
+              padding: const EdgeInsets.fromLTRB(
+                ShioriSpace.s16,
+                ShioriSpace.s16,
+                ShioriSpace.s16,
+                ShioriSpace.s4,
+              ),
+              child: ShioriGroupLabel(groupByValue),
+            ),
       itemBuilder: (context, Source element) =>
           ExtensionListTileWidget(key: ValueKey(element.id), source: element),
       groupComparator: (group1, group2) => group1.compareTo(group2),

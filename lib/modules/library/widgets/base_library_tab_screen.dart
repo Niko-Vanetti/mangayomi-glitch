@@ -6,6 +6,7 @@ import 'package:shiori/shiori.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mangayomi/models/manga.dart';
 import 'package:mangayomi/modules/main_view/providers/tv_mode_provider.dart';
+import 'package:mangayomi/modules/library/widgets/aniyomi_search_toolbar.dart';
 import 'package:mangayomi/modules/library/widgets/search_text_form_field.dart';
 import 'package:mangayomi/providers/reader_state_provider.dart';
 import 'package:mangayomi/modules/widgets/tv_pill.dart';
@@ -78,7 +79,13 @@ abstract class BaseLibraryTabScreenState<T extends ConsumerStatefulWidget>
     if (animeOnly ?? ref.read(animeOnlyTvModeProvider)) {
       return types.where((t) => t == ItemType.anime).toList();
     }
-    return types;
+    // Aniyomi puts anime before manga everywhere.
+    return aniyomiUi
+        ? [
+            ...types.where((t) => t == ItemType.anime),
+            ...types.where((t) => t != ItemType.anime),
+          ]
+        : types;
   }
 
   TabController _newTabController(int initialIndex) {
@@ -219,57 +226,69 @@ abstract class BaseLibraryTabScreenState<T extends ConsumerStatefulWidget>
       return const SizedBox.shrink();
     }
     final grouped = navRoute != null && isGroupedNavRoute(ref, navRoute!);
-    return Scaffold(
-      appBar: AppBar(
-        elevation: 0,
-        backgroundColor: Colors.transparent,
-        title: isSearch
-            ? null
-            // A main destination's title, as Library, Browse and More set it.
-            // Grouped, it names the group until the switcher scrolls away,
-            // then this screen ("Activity", then "Updates").
-            : ValueListenableBuilder<bool>(
-                valueListenable: headerCollapsed,
-                builder: (context, collapsed, _) => CollapsingTitle(
-                  grouped && !collapsed
-                      ? navGroupTitle(context, navRoute!)
-                      : title,
-                  style: context.shiori.text.screenTitle.copyWith(
-                    color: context.shiori.color.fg,
-                  ),
-                ),
-              ),
-        actions: [
-          isSearch
-              ? SeachFormTextField(
-                  controller: textEditingController,
-                  onChanged: (_) => setState(() {}),
-                  onSuffixPressed: () {
-                    textEditingController.clear();
-                    setState(() {});
-                  },
-                  onPressed: () {
-                    setState(() => isSearch = false);
-                    textEditingController.clear();
-                  },
-                )
-              : IconButton(
-                  tooltip: MaterialLocalizations.of(context).searchFieldLabel,
-                  splashRadius: 20,
-                  focusColor: tvIconFocusColor(context),
-                  onPressed: () => setState(() => isSearch = true),
-                  icon: Icon(
-                    Symbols.search_rounded,
-                    fill: 1,
-                    color: context.shiori.color.fgMuted,
-                  ),
-                ),
-          ...buildExtraActions(context),
-        ],
-        // Grouped, the switcher and the tabs sit in the body instead, so
-        // the switcher can fold away without resizing the app bar.
-        bottom: grouped ? null : _buildTabSwitcher(context),
+    final titleWidget = ValueListenableBuilder<bool>(
+      valueListenable: headerCollapsed,
+      builder: (context, collapsed, _) => CollapsingTitle(
+        grouped && !collapsed ? navGroupTitle(context, navRoute!) : title,
+        style: context.shiori.text.screenTitle.copyWith(
+          color: context.shiori.color.fg,
+        ),
       ),
+    );
+    final PreferredSizeWidget appBar = aniyomiUi
+        ? AniyomiSearchToolbar(
+            isSearch: isSearch,
+            controller: textEditingController,
+            title: titleWidget,
+            onSearchOpen: () => setState(() => isSearch = true),
+            onSearchClose: () {
+              textEditingController.clear();
+              setState(() => isSearch = false);
+            },
+            onChanged: (_) => setState(() {}),
+            onClear: () => setState(() {}),
+            actions: buildExtraActions(context),
+            bottom: grouped ? null : _buildTabSwitcher(context),
+          )
+        : AppBar(
+            elevation: 0,
+            backgroundColor: Colors.transparent,
+            title: isSearch ? null : titleWidget,
+            actions: [
+              isSearch
+                  ? SeachFormTextField(
+                      controller: textEditingController,
+                      onChanged: (_) => setState(() {}),
+                      onSuffixPressed: () {
+                        textEditingController.clear();
+                        setState(() {});
+                      },
+                      onPressed: () {
+                        setState(() => isSearch = false);
+                        textEditingController.clear();
+                      },
+                    )
+                  : IconButton(
+                      tooltip: MaterialLocalizations.of(
+                        context,
+                      ).searchFieldLabel,
+                      splashRadius: 20,
+                      focusColor: tvIconFocusColor(context),
+                      onPressed: () => setState(() => isSearch = true),
+                      icon: Icon(
+                        Symbols.search_rounded,
+                        fill: 1,
+                        color: context.shiori.color.fgMuted,
+                      ),
+                    ),
+              ...buildExtraActions(context),
+            ],
+            // Grouped, the switcher and the tabs sit in the body instead, so
+            // the switcher can fold away without resizing the app bar.
+            bottom: grouped ? null : _buildTabSwitcher(context),
+          );
+    return Scaffold(
+      appBar: appBar,
       body: grouped
           ? CollapseOnScroll(
               collapsed: headerCollapsed,

@@ -63,15 +63,11 @@ class LibraryBadgeWidgetGlitch extends ConsumerWidget {
       return const SizedBox.shrink();
     }
     final c = context.shiori.color;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      spacing: 2,
-      children: [
-        if (hasLocal) EntryBadgeChip(label: context.l10n.local),
-        if (downloaded > 0)
-          EntryBadgeChip(label: downloaded.toString(), tone: c.downloaded),
-        if (unread > 0)
-          EntryBadgeChip(label: unread.toString(), tone: c.unread),
+    return EntryBadgeGroup(
+      badges: [
+        if (hasLocal) (context.l10n.local, null),
+        if (downloaded > 0) ('$downloaded', c.downloaded),
+        if (unread > 0) ('$unread', c.unread),
       ],
     );
   }

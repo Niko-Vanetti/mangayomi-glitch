@@ -7,6 +7,7 @@ library;
 export 'package:material_symbols_icons/symbols.dart' show Symbols;
 
 export 'src/alphas.dart';
+export 'src/aniyomi_schemes.dart';
 export 'src/components/badge.dart';
 export 'src/components/button.dart';
 export 'src/components/chrome_band.dart';

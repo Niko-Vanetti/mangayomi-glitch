@@ -12,13 +12,17 @@ import 'package:mangayomi/repositories/manga_repository.dart';
 import 'package:mangayomi/repositories/settings_repository.dart';
 import 'package:mangayomi/utils/extensions/chapter_extensions.dart';
 import 'package:shiori/shiori.dart';
+import 'package:mangayomi/utils/platform_utils.dart';
 
 /// Whether libraries open on the "Continue" row.
 class ContinueShelfState extends Notifier<bool> {
   @override
-  bool build() => settingsRepository.current.showContinueShelf ?? true;
+  // Aniyomi's library opens straight on the covers.
+  bool build() =>
+      !aniyomiUi && (settingsRepository.current.showContinueShelf ?? true);
 
   void set(bool value) {
+    if (aniyomiUi) return;
     state = value;
     settingsRepository.update((s) => s.showContinueShelf = value);
   }

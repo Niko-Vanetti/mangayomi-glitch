@@ -27,6 +27,7 @@ class _ThemeSelectorState extends ConsumerState<ThemeSelector> {
     const double width = height * 1.5;
     final ThemeData theme = Theme.of(context);
     final isDark = ref.watch(themeModeStateProvider);
+    final order = ThemeAA.displayOrder;
     return SizedBox(
       height: 130,
       child: Row(
@@ -39,8 +40,9 @@ class _ThemeSelectorState extends ConsumerState<ThemeSelector> {
               ),
               physics: const ClampingScrollPhysics(),
               scrollDirection: Axis.horizontal,
-              itemCount: ThemeAA.schemes.length,
-              itemBuilder: (BuildContext context, int index) {
+              itemCount: order.length,
+              itemBuilder: (BuildContext context, int position) {
+                final index = order[position];
                 final scheme = ThemeAA.schemes[index];
                 final color = isDark ? scheme.dark : scheme.light;
 

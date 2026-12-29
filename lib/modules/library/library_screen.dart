@@ -34,6 +34,7 @@ import 'package:mangayomi/modules/library/widgets/category_selection_dialog.dart
 import 'package:mangayomi/modules/widgets/error_text.dart';
 import 'package:mangayomi/modules/widgets/restore_bottom_padding.dart';
 import 'package:mangayomi/providers/l10n_providers.dart';
+import 'package:mangayomi/modules/library/widgets/aniyomi_library_prefs.dart';
 import 'package:mangayomi/modules/library/widgets/active_filter_chips.dart';
 import 'package:mangayomi/modules/library/widgets/library_entry_utils.dart';
 import 'package:mangayomi/modules/library/utils/last_category.dart';
@@ -233,9 +234,16 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
       );
     }
 
-    final showCategoryTabs = watchWithSettings(
+    final storedShowCategoryTabs = watchWithSettings(
       libraryShowCategoryTabsStateProvider.call,
     );
+    final showCategoryTabs = aniyomiUi
+        ? resolveAniyomiShowCategoryTabs(
+            ref,
+            itemType: widget.itemType,
+            storedShowCategoryTabs: storedShowCategoryTabs,
+          )
+        : storedShowCategoryTabs;
     final reverse =
         watchWithSettings(sortLibraryMangaStateProvider.call).reverse ?? false;
     final continueReaderBtn = watchWithSettings(
@@ -372,14 +380,29 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                   ),
                 );
 
-                if (data.isNotEmpty && showCategoryTabs) {
-                  if (showNumbersOfItems) totalsGlitch = categoryTotalsGlitch(numberOfItemsList); // GLITCH
+                final showTabsOrSearch =
+                    showCategoryTabs || (aniyomiUi && searchQuery.isNotEmpty);
+                final hasVisibleCategories =
+                    !aniyomiUi || data.any((c) => !(c.hide ?? false));
+                if (data.isNotEmpty &&
+                    showTabsOrSearch &&
+                    hasVisibleCategories) {
+                  final showTabCounts =
+                      showNumbersOfItems ||
+                      (aniyomiUi && searchQuery.isNotEmpty);
+                  if (showTabCounts) {
+                    totalsGlitch = categoryTotalsGlitch(numberOfItemsList); // GLITCH
+                  }
                   return _buildWithCategories(
                     data: data,
                     withoutCategory: withoutCategory,
                     man: man,
                     settings: settings,
                     showNumbersOfItems: showNumbersOfItems,
+                    showTabCounts: showTabCounts,
+                    totalsByCategory: showTabCounts
+                        ? totalsGlitch
+                        : const <int, int>{},
                     isNotFiltering: isNotFiltering,
                     numberOfItems: numberOfItemsList.length,
                     visibleEntries: numberOfItemsList,
@@ -441,6 +464,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     required List<Manga> man,
     required Settings settings,
     required bool showNumbersOfItems,
+    required bool showTabCounts,
+    required Map<int, int> totalsByCategory,
     required bool isNotFiltering,
     required int numberOfItems,
     required List<Manga> visibleEntries,
@@ -496,6 +521,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
               _selectedCategoryId = _tabCategoryIds[index];
             }
           });
+          if (aniyomiUi) _saveSelectedCategory();
         }
       });
     }
@@ -557,8 +583,20 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                     _buildCategoryTabs(
                       entr: entr,
                       withoutCategory: withoutCategory,
+                      visibleEntries: visibleEntries,
                       showNumbersOfItems: showNumbersOfItems,
+                      showTabCounts: showTabCounts,
+                      totalsByCategory: totalsByCategory,
                       badgeForCategory: badgeForCategory,
+                      defaultFilteredCount: aniyomiUi
+                          ? visibleEntries
+                                .where(
+                                  (m) =>
+                                      m.categories == null ||
+                                      m.categories!.isEmpty,
+                                )
+                                .length
+                          : null,
                     ),
                     Flexible(
                       child: TabBarView(
@@ -580,12 +618,36 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
   Widget _buildCategoryTabs({
     required List entr,
     required List<Manga> withoutCategory,
+    required List<Manga> visibleEntries,
     required bool showNumbersOfItems,
+    required bool showTabCounts,
+    required Map<int, int> totalsByCategory,
     required Widget Function(int categoryId) badgeForCategory,
+    int? defaultFilteredCount,
   }) {
     final l10n = l10nLocalizations(context)!;
+    if (aniyomiUi) {
+      final defaultCount = showTabCounts && withoutCategory.isNotEmpty
+          ? visibleEntries
+                .where((m) => m.categories == null || m.categories!.isEmpty)
+                .length
+          : null;
+      return AniyomiLibraryTabs(
+        controller: tabBarController!,
+        tabs: [
+          if (withoutCategory.isNotEmpty)
+            AniyomiTabItem(label: l10n.default0, count: defaultCount),
+          for (var i = 0; i < entr.length; i++)
+            AniyomiTabItem(
+              label: entr[i].name ?? '',
+              count: showTabCounts ? (totalsByCategory[entr[i].id] ?? 0) : null,
+            ),
+        ],
+      );
+    }
     return TabBar(
       isScrollable: true,
+      tabAlignment: aniyomiUi ? TabAlignment.start : null,
       controller: tabBarController,
       tabs: [
         if (withoutCategory.isNotEmpty)
@@ -595,7 +657,10 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
               Tab(text: l10n.default0),
               // Default category doesn't have a single ID — use inline count
               if (showNumbersOfItems)
-                _DefaultCategoryBadge(itemType: widget.itemType),
+                _DefaultCategoryBadge(
+                  itemType: widget.itemType,
+                  countOverride: defaultFilteredCount,
+                ),
             ],
           ),
         for (var i = 0; i < entr.length; i++)
@@ -732,7 +797,13 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
             ),
             BottomSelectButton(
               icon: const Icon(Symbols.done_all_rounded),
-              tooltip: l10n.mark_as_read,
+              tooltip: aniyomiUi && widget.itemType == ItemType.anime
+                  ? aniyomiTr(
+                      context,
+                      en: 'Mark as seen',
+                      es: 'Marcar como visto',
+                    )
+                  : l10n.mark_as_read,
               onPressed: () {
                 ref
                     .read(
@@ -747,7 +818,13 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
             ),
             BottomSelectButton(
               icon: const Icon(Symbols.remove_done_rounded),
-              tooltip: l10n.mark_as_unread,
+              tooltip: aniyomiUi && widget.itemType == ItemType.anime
+                  ? aniyomiTr(
+                      context,
+                      en: 'Mark as unseen',
+                      es: 'Marcar como no visto',
+                    )
+                  : l10n.mark_as_unread,
               onPressed: () {
                 ref
                     .read(
@@ -801,10 +878,17 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
 /// Badge for the "Default" (uncategorized) category tab.
 class _DefaultCategoryBadge extends ConsumerWidget {
   final ItemType itemType;
-  const _DefaultCategoryBadge({required this.itemType});
+  final int? countOverride;
+  const _DefaultCategoryBadge({required this.itemType, this.countOverride});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (countOverride != null) {
+      return Padding(
+        padding: const EdgeInsetsDirectional.only(start: ShioriSpace.s4),
+        child: CountPill(countOverride!),
+      );
+    }
     final mangas = ref.watch(
       getAllMangaStreamProvider(categoryId: null, itemType: itemType),
     );
@@ -816,7 +900,7 @@ class _DefaultCategoryBadge extends ConsumerWidget {
         // The gap lives here so a tab with no badge keeps no trailing space.
         return Padding(
           padding: const EdgeInsetsDirectional.only(start: ShioriSpace.s4),
-          child: EntryBadgeChip(label: count.toString()),
+          child: CountPill(count),
         );
       },
       error: (_, _) => const SizedBox.shrink(),

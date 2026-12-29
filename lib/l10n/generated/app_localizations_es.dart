@@ -16,7 +16,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get updates => 'Actualizaciones';
 
   @override
-  String get history => 'Historia';
+  String get history => 'Historial';
 
   @override
   String get browse => 'Explorar';
@@ -4990,7 +4990,7 @@ class AppLocalizationsEs419 extends AppLocalizationsEs {
   String get updates => 'Actualizaciones';
 
   @override
-  String get history => 'Historia';
+  String get history => 'Historial';
 
   @override
   String get browse => 'Explorar';
