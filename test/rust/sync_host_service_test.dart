@@ -26,6 +26,15 @@ class _MemoryStore implements SecretStore {
   Future<void> delete(String key) async => values.remove(key);
 }
 
+Map<String, Object> _title(int id, String name) => {
+  'clientId': id,
+  'source': 'Demo',
+  'link': '/$id',
+  'itemType': 'MANGA',
+  'name': name,
+  'updatedAt': 1,
+};
+
 /// The host service and a device, through the real bridge and TLS: the
 /// device pairs from an invite, then syncs, and stops being able to once
 /// the host forgets it.
@@ -163,6 +172,53 @@ void main() {
       throwsA(anything),
     );
     expect(await hostSecrets.pairedDevices(), isEmpty);
+  }, skip: skip);
+
+  test('the host adds its own changes before answering a device', () async {
+    final engine = SyncEngine(IsarSyncStore(db));
+    var collected = 0;
+    final host = await SyncHostService.start(
+      engine: engine,
+      secrets: SyncSecrets(_MemoryStore()..values['sync_host_port'] = '0'),
+      approve: (_) async => true,
+      beforeSync: () async {
+        collected++;
+        await LocalSyncTransport(engine).postSync({
+          'manga': [_title(1, 'Seen on the PC')],
+        });
+      },
+    );
+    addTearDown(host.stop);
+    final device = SyncSecrets(_MemoryStore());
+    final invite = onLoopback(host, await host.openPairing());
+    final paired = await pairWithHost(
+      invite,
+      secrets: device,
+      deviceName: 'Phone',
+    );
+    final transport = PeerSyncTransport(
+      SyncPeerClient(
+        identity: await device.identity(),
+        baseUrl: paired.server!,
+        hostFingerprint: invite.fingerprint,
+        timeoutSeconds: 10,
+      ),
+    );
+
+    final news = await transport.postSync({'since': 0});
+    expect((news['manga'] as List).single['name'], 'Seen on the PC');
+    expect(collected, 1);
+
+    // The pages that follow and what the device sends are the same sync.
+    await transport.postSync({
+      'since': 0,
+      'cursors': {'manga': null},
+    });
+    await transport.postSync({
+      'since': 0,
+      'manga': [_title(2, 'From the phone')],
+    });
+    expect(collected, 1);
   }, skip: skip);
 
   test('a device the host user turns down is not let in', () async {

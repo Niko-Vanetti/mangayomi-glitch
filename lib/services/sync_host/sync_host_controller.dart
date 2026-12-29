@@ -102,6 +102,7 @@ class SyncHostController extends Notifier<SyncHostState> {
         approve: _approve,
         onPaired: (_) => _refreshDevices(),
         onSynced: _scheduleLocalSync,
+        beforeSync: _collectLocalChanges,
       );
       _service = service;
       state = state.copyWith(
@@ -163,6 +164,24 @@ class SyncHostController extends Notifier<SyncHostState> {
       await _secrets.removePairedDevice(fingerprint);
     }
     await _refreshDevices();
+  }
+
+  // GLITCH
+  /// Adds what was watched here since the last sync to what a device is about
+  /// to receive. Otherwise the device could send older progress on top of it.
+  /// A device waits a limited time, so it is answered anyway if this is slow.
+  Future<void> _collectLocalChanges() async {
+    if (!ref.mounted) return;
+    final prefs = ref.read(synchingProvider(syncId: 1));
+    if (!prefs.syncOn || prefs.server != SyncPreference.thisDeviceHost) return;
+    try {
+      await ref
+          .read(syncServerProvider(syncId: 1).notifier)
+          .startSync(null, true)
+          .timeout(const Duration(seconds: 30));
+    } catch (error, stack) {
+      recordError(error, stack: stack, source: 'sync_host');
+    }
   }
 
   /// Brings what a device just sent into this device's library, when this

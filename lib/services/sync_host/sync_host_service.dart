@@ -34,6 +34,7 @@ class SyncHostService {
     this.identity, {
     this.onPaired,
     this.onSynced,
+    this.beforeSync,
   });
 
   /// The port tried first, unless the host listened on another before.
@@ -60,6 +61,11 @@ class SyncHostService {
 
   /// Called after a device's sync request was applied.
   final void Function()? onSynced;
+
+  // GLITCH
+  /// Called when a device begins to sync by asking for news, before it is
+  /// answered: the moment to add what was watched on this device.
+  final Future<void> Function()? beforeSync;
   final _stopped = Completer<void>();
 
   /// Starts listening on every network of this device. [approve] decides
@@ -70,6 +76,7 @@ class SyncHostService {
     required Future<bool> Function(PairingRequest request) approve,
     void Function(PairedDevice device)? onPaired,
     void Function()? onSynced,
+    Future<void> Function()? beforeSync,
     bool allowPublicNetworks = false,
   }) async {
     final identity = await secrets.identity();
@@ -109,6 +116,7 @@ class SyncHostService {
       identity,
       onPaired: onPaired,
       onSynced: onSynced,
+      beforeSync: beforeSync,
     );
     // Not cancelled: stopping the host ends the stream from the Rust side,
     // and cancelling it from here first would wait on that end for good.
@@ -154,7 +162,7 @@ class SyncHostService {
     SyncHostResponse response;
     try {
       response = switch (request.kind) {
-        SyncHostRequestKind_Sync() => _sync(request.body),
+        SyncHostRequestKind_Sync() => await _sync(request.body),
         SyncHostRequestKind_Pair(:final deviceName) => await _pair(
           request,
           deviceName,
@@ -168,13 +176,15 @@ class SyncHostService {
     _host.respond(id: request.id, response: response);
   }
 
-  SyncHostResponse _sync(Uint8List body) {
+  Future<SyncHostResponse> _sync(Uint8List body) async {
     final Object? json;
     try {
       json = jsonDecode(utf8.decode(body));
     } on FormatException {
       return _plain(400);
     }
+    // GLITCH
+    if (_asksForNews(json)) await beforeSync?.call();
     try {
       final response = _engine.handle(json);
       onSynced?.call();
@@ -191,6 +201,21 @@ class SyncHostService {
       );
     }
   }
+
+  // GLITCH
+  /// Whether this is the first request of a sync that only asks: no page
+  /// before it and no rows of its own.
+  static bool _asksForNews(Object? json) =>
+      json is Map &&
+      json['cursors'] == null &&
+      json['deleted'] == null &&
+      const ['categories', 'manga', 'chapters', 'histories'].every(
+        (rows) => switch (json[rows]) {
+          null => true,
+          List(:final isEmpty) => isEmpty,
+          _ => false,
+        },
+      );
 
   Future<SyncHostResponse> _pair(
     SyncHostRequest request,
