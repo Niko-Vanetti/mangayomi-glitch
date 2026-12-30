@@ -67,20 +67,30 @@ if ($Replace -or $Rollback) {
         Restore-Files
         if ($Rollback) { exit 0 }
         [IO.Directory]::CreateDirectory($backup) | Out-Null
-        foreach ($item in Get-ChildItem -LiteralPath $new -File -Recurse -Force) {
-            $name = $item.FullName.Substring($new.Length + 1)
-            $destination = Join-Path $target $name
-            $previous = Join-Path $backup $name
-            [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($destination)) | Out-Null
-            [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($previous)) | Out-Null
-            if (Test-Path -LiteralPath $destination) {
-                Move-Retry $destination $previous
-                $saved.Add($name)
+        $dirs = [Collections.Generic.Queue[string]]::new()
+        $dirs.Enqueue('')
+        while ($dirs.Count -gt 0) {
+            $rel = $dirs.Dequeue()
+            $dir = if ($rel) { Join-Path $new $rel } else { $new }
+            foreach ($item in Get-ChildItem -LiteralPath $dir -Force) {
+                $name = if ($rel) { Join-Path $rel $item.Name } else { $item.Name }
+                if ($item.PSIsContainer) {
+                    $dirs.Enqueue($name)
+                    continue
+                }
+                $destination = Join-Path $target $name
+                $previous = Join-Path $backup $name
+                [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($destination)) | Out-Null
+                [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($previous)) | Out-Null
+                if (Test-Path -LiteralPath $destination) {
+                    Move-Retry $destination $previous
+                    $saved.Add($name)
+                    Save-Journal
+                }
+                Move-Retry $item.FullName $destination
+                $installed.Add($name)
                 Save-Journal
             }
-            Move-Retry $item.FullName $destination
-            $installed.Add($name)
-            Save-Journal
         }
         exit 0
     } catch {

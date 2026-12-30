@@ -168,7 +168,7 @@ class _DesktopUpdateDialogGlitchState extends State<DesktopUpdateDialogGlitch> {
           if (_error != null)
             ShioriButton.quiet(
               onPressed: () => launchUrl(
-                Uri.parse(desktopUpdateFeedGlitch).resolve('/'),
+                Uri.parse('$desktopUpdateReleasesGlitch/latest'),
                 mode: LaunchMode.externalApplication,
               ),
               label: tr('다운로드 페이지', 'Download page'),

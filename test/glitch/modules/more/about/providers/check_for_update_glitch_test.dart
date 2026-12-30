@@ -44,6 +44,19 @@ void main() {
     },
   );
 
+  test('this fork numbers its revisions over the same base version', () {
+    // What the first published PC build reports, and the ones after it.
+    final first = glitchNormalizeVersion('0.9.619', '13370');
+    final second = glitchNormalizeVersion('0.9.619-glitch.2', '13371');
+    expect(second, '0.9.619-glitch.2');
+    expect(glitchCompareVersions(first, second), lessThan(0));
+    expect(glitchCompareVersions(second, '0.9.619-glitch.10'), lessThan(0));
+    expect(
+      glitchCompareVersions('0.9.619-glitch.10', '0.9.687-glitch.11'),
+      lessThan(0),
+    );
+  });
+
   group('version comparison', () {
     test('parses upstream part and glitch revision', () {
       final a = glitchParseVersion('0.9.9-glitch.3+12703');
@@ -235,6 +248,26 @@ void main() {
       expect(assets.single.size, 1234);
       expect(info.publishedAt, DateTime.utc(2026, 11, 24, 1, 2, 3).toLocal());
     });
+
+    test(
+      'decodes UTF-8 notes when served as application/octet-stream',
+      () async {
+        final spanish = {...latest, 'notes': 'Corrección de sincronización'};
+        final client = MockClient(
+          (_) async => http.Response.bytes(
+            utf8.encode(jsonEncode(spanish)),
+            200,
+            headers: {'content-type': 'application/octet-stream'},
+          ),
+        );
+        final info = await glitchUpdateFromFeed(
+          client,
+          '0.9.9-glitch.1',
+          assetFits: (u) => u.endsWith('.apk'),
+        );
+        expect(info?.notes, 'Corrección de sincronización');
+      },
+    );
 
     test('same or older version -> null', () async {
       expect(

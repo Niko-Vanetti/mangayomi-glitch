@@ -10,8 +10,23 @@ import 'package:path/path.dart' as p;
 
 import 'desktop_update_launch_glitch.dart';
 
+/// Where this build's releases live. The official feed would replace it with
+/// a version without its changes.
+const desktopUpdateReleasesGlitch =
+    'https://github.com/Niko-Vanetti/mangayomi-glitch/releases';
+
+/// Attached to every release by `tool/package_pc_release_glitch.ps1`.
 const desktopUpdateFeedGlitch =
-    'https://mangayomi-99c143.espr.page/latest.json';
+    '$desktopUpdateReleasesGlitch/latest/download/latest.json';
+
+/// GitHub answers a download with a redirect to its file servers.
+bool desktopUpdateHostAllowedGlitch(Uri uri) =>
+    uri.scheme == 'https' &&
+    uri.port == 443 &&
+    uri.userInfo.isEmpty &&
+    (uri.host == 'github.com' ||
+        (uri.host.endsWith('.githubusercontent.com') &&
+            uri.host.length > '.githubusercontent.com'.length));
 
 class DesktopUpdateErrorGlitch implements Exception {
   final String code;
@@ -35,16 +50,22 @@ class DesktopPackageGlitch {
       hash =
           '${(feed['packages'] as Map?)?[mac ? 'macos' : 'windows']?['sha256']}',
       build = (feed['buildNumber'] as int?) ?? 0 {
-    final origin = Uri.parse(desktopUpdateFeedGlitch);
+    final releases = Uri.parse(desktopUpdateReleasesGlitch);
+    final folder = [...releases.pathSegments, 'download'];
+    final segments = url.pathSegments;
     if (feed['version'] != version ||
         url.scheme != 'https' ||
-        url.origin != origin.origin ||
+        url.origin != releases.origin ||
         url.userInfo.isNotEmpty ||
         url.hasQuery ||
         url.hasFragment ||
-        url.pathSegments.length != 1 ||
+        segments.length != folder.length + 2 ||
+        segments.take(folder.length).join('/') != folder.join('/') ||
+        !RegExp(r'^[a-zA-Z0-9][a-zA-Z0-9._\-]*$')
+            .hasMatch(segments[folder.length]) ||
+        url.path != '/${segments.join('/')}' ||
         !RegExp(r'^mangayomi-glitch-[a-zA-Z0-9.\-]+-(macos|windows-x64)\.zip$')
-            .hasMatch(url.pathSegments.single) ||
+            .hasMatch(segments.last) ||
         !url.path.endsWith(mac ? '-macos.zip' : '-windows-x64.zip') ||
         size <= 0 ||
         size > 1 << 30 ||
@@ -211,15 +232,23 @@ class DesktopUpdaterGlitch {
   String? _target;
 
   Future<HttpClientResponse> _get(Uri uri) async {
-    final request = await _client
-        .getUrl(uri)
-        .timeout(const Duration(seconds: 20));
-    request.followRedirects = false;
-    final response = await request.close().timeout(const Duration(seconds: 20));
-    if (response.statusCode != 200) {
-      throw const DesktopUpdateErrorGlitch('network');
+    var current = uri;
+    for (var hop = 0; hop < 6; hop++) {
+      if (!desktopUpdateHostAllowedGlitch(current)) break;
+      final request = await _client
+          .getUrl(current)
+          .timeout(const Duration(seconds: 20));
+      request.followRedirects = false;
+      final response = await request.close().timeout(
+        const Duration(seconds: 20),
+      );
+      if (response.statusCode == 200) return response;
+      final location = response.headers.value(HttpHeaders.locationHeader);
+      await response.drain<void>();
+      if (!response.isRedirect || location == null) break;
+      current = current.resolve(location);
     }
-    return response;
+    throw const DesktopUpdateErrorGlitch('network');
   }
 
   void _checkCancelled() {

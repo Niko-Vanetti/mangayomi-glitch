@@ -4,13 +4,13 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:mangayomi/glitch/services/desktop_update_glitch.dart';
 import 'package:mangayomi/modules/more/about/providers/check_for_update.dart';
 import 'package:mangayomi/utils/log/logger.dart';
 import 'package:mangayomi/utils/platform_utils.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
-const String glitchReleaseFeedUrl =
-    'https://mangayomi-99c143.espr.page/latest.json';
+const String glitchReleaseFeedUrl = desktopUpdateFeedGlitch;
 
 String glitchNormalizeVersion(String version, String buildNumber) {
   final v = version.trim();
@@ -18,7 +18,6 @@ String glitchNormalizeVersion(String version, String buildNumber) {
   final build = int.tryParse(buildNumber.trim());
   if (build == null || build < 1000) return v;
   final components = v.split('+').first.split('.');
-  if (build >= 12830 && components.length == 3) return v;
   final numbers = v
       .split('+')
       .first
@@ -30,6 +29,10 @@ String glitchNormalizeVersion(String version, String buildNumber) {
     numbers.add('0');
   }
   final upstream = numbers.join('.');
+  if (upstream == '0.9.619' && components.length == 3 && build > 13370) {
+    return '$upstream-glitch.${build - 13369}';
+  }
+  if (build >= 12830 && components.length == 3) return v;
   const bases = {'0.9.9': 12700, '0.9.10': 12800};
   final explicit = components.length == 4
       ? int.tryParse(components.last)
@@ -138,7 +141,7 @@ Future<UpdateInfo?> glitchUpdateFromFeed(
       );
       return null;
     }
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
+    final json = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
     final version = (json['version'] as String?)?.trim() ?? '';
     if (version.isEmpty) return null;
     if (glitchCompareVersions(currentVersion, version) >= 0) return null;

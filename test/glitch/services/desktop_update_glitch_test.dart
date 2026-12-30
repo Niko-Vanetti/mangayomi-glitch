@@ -6,46 +6,71 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mangayomi/glitch/services/desktop_update_glitch.dart';
 
 void main() {
-  test('desktop metadata accepts only the expected verified public package', () {
-    Map<String, dynamic> feed() => {
-      'version': '0.9.9-glitch.36',
-      'buildNumber': 12736,
-      'packages': {
-        'macos': {
-          'url': 'https://mangayomi-99c143.espr.page/mangayomi-glitch-v0.9.9-glitch.36-macos.zip',
-          'size': 100,
-          'sha256': 'a' * 64,
+  test(
+    'desktop metadata accepts only the expected verified public package',
+    () {
+      Map<String, dynamic> feed() => {
+        'version': '0.9.9-glitch.36',
+        'buildNumber': 12736,
+        'packages': {
+          'macos': {
+            'url': 'https://github.com/Niko-Vanetti/mangayomi-glitch/releases/download/pc-36/mangayomi-glitch-v0.9.9-glitch.36-macos.zip',
+            'size': 100,
+            'sha256': 'a' * 64,
+          },
         },
-      },
-    };
-    expect(DesktopPackageGlitch(feed(), '0.9.9-glitch.36', true).size, 100);
-    for (final field in {
-      'url': [
-        'http://mangayomi-99c143.espr.page/a.zip',
-        'https://evil.example/a.zip',
-        'https://mangayomi-99c143.espr.page/mangayomi-glitch-36-macos.zip?x=1',
-        'https://mangayomi-99c143.espr.page/mangayomi-glitch-36-windows-x64.zip',
-      ],
-      'size': [0, -1, 2 << 30],
-      'sha256': ['invalid', ''],
-    }.entries) {
-      for (final bad in field.value) {
-        final data = feed();
-        (data['packages']['macos'] as Map)[field.key] = bad;
-        expect(
-          () => DesktopPackageGlitch(data, '0.9.9-glitch.36', true),
-          throwsA(isA<DesktopUpdateErrorGlitch>()),
-        );
+      };
+      expect(DesktopPackageGlitch(feed(), '0.9.9-glitch.36', true).size, 100);
+      for (final field in {
+        'url': [
+          'http://github.com/Niko-Vanetti/mangayomi-glitch/releases/download/pc-36/mangayomi-glitch-36-macos.zip',
+          'https://mangayomi-99c143.espr.page/mangayomi-glitch-36-macos.zip',
+          'https://github.com/otro/mangayomi-glitch/releases/download/pc-36/mangayomi-glitch-36-macos.zip',
+          'https://github.com/Niko-Vanetti/mangayomi-glitch/releases/download/mangayomi-glitch-36-macos.zip',
+          'https://github.com/Niko-Vanetti/mangayomi-glitch/releases/download//mangayomi-glitch-36-macos.zip',
+          'https://github.com/Niko-Vanetti/mangayomi-glitch/releases/download/../mangayomi-glitch-36-macos.zip',
+          'https://github.com/Niko-Vanetti/mangayomi-glitch/releases/download/..%2F..%2Fevil/mangayomi-glitch-36-macos.zip',
+          'https://evil.example/a.zip',
+          'https://github.com/Niko-Vanetti/mangayomi-glitch/releases/download/pc-36/mangayomi-glitch-36-macos.zip?x=1',
+          'https://github.com/Niko-Vanetti/mangayomi-glitch/releases/download/pc-36/mangayomi-glitch-36-windows-x64.zip',
+        ],
+        'size': [0, -1, 2 << 30],
+        'sha256': ['invalid', ''],
+      }.entries) {
+        for (final bad in field.value) {
+          final data = feed();
+          (data['packages']['macos'] as Map)[field.key] = bad;
+          expect(
+            () => DesktopPackageGlitch(data, '0.9.9-glitch.36', true),
+            throwsA(isA<DesktopUpdateErrorGlitch>()),
+          );
+        }
       }
+      expect(
+        () => DesktopPackageGlitch(feed(), '0.9.9-glitch.35', true),
+        throwsA(isA<DesktopUpdateErrorGlitch>()),
+      );
+      expect(
+        () =>
+            DesktopPackageGlitch({'version': 'old', 'assets': []}, 'old', true),
+        throwsA(anything),
+      );
+    },
+  );
+
+  test('downloads only follow redirects to GitHub over https', () {
+    for (final (url, allowed) in [
+      (desktopUpdateFeedGlitch, true),
+      ('https://release-assets.githubusercontent.com/a?sig=1', true),
+      ('http://github.com/a', false),
+      ('https://github.com:8443/a', false),
+      ('https://user@github.com/a', false),
+      ('https://github.com.evil.example/a', false),
+      ('https://evilgithubusercontent.com/a', false),
+      ('https://.githubusercontent.com/a', false),
+    ]) {
+      expect(desktopUpdateHostAllowedGlitch(Uri.parse(url)), allowed);
     }
-    expect(
-      () => DesktopPackageGlitch(feed(), '0.9.9-glitch.35', true),
-      throwsA(isA<DesktopUpdateErrorGlitch>()),
-    );
-    expect(
-      () => DesktopPackageGlitch({'version': 'old', 'assets': []}, 'old', true),
-      throwsA(anything),
-    );
   });
 
   test('install target excludes translocated and disk image apps', () {
